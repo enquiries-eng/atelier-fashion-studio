@@ -47,7 +47,13 @@ export function buildBrief(s){
     :`Body: a woman who wears ${sizeSummary(size,'women')} — bust ${size.bust} cm, waist ${size.waist} cm, hips ${size.hips} cm, height ${height.cm} cm.`);
   lines.push(`Show these proportions accurately and naturally; do not slim, idealise or exaggerate the figure.`);
   if(s.sketch)lines.push(`${ref(s.sketch)} is the designer's flat sketch of the garment. Reproduce its design exactly: silhouette, length, neckline, sleeves, closures, seams, pockets and every drawn detail, fitted to this body. Do not add details that are not in the sketch and do not copy the paper or pencil lines.`);
-  lines.push(`Garment: ${s.garmentText||'the garment in the sketch'}.${s.notes?` Designer's notes: ${s.notes}.`:''}`);
+  lines.push(`Garment: ${s.garmentText||s.spec?.garment||'the garment in the sketch'}.${s.notes?` Designer's notes: ${s.notes}.`:''}`);
+  if(s.spec?.details?.length){
+    lines.push(`Required design details, checked by the designer. Every one must be clearly and accurately visible wherever this camera angle shows that part of the garment, in the stated position and proportion:`);
+    s.spec.details.forEach((d,i)=>lines.push(`  ${i+1}. ${d.part}: ${d.detail}`));
+    lines.push(`Treat the sketch as a technical drawing to copy, not as inspiration. Do not simplify, merge or leave out any listed detail, and add nothing that is not listed or drawn.`);
+  }
+  if(s.fixes?.length)lines.push(`IMPORTANT: a previous attempt left out or changed these details. Make each one prominent and correct this time: ${s.fixes.join('; ')}.`);
   if(s.fabric){
     const repeats=Math.max(1,Math.round(size.waist/s.fabricWidth));
     lines.push(`${ref(s.fabric)} is a photo of the actual fabric. The photographed area is ${s.fabricWidth} cm wide. Make the garment from this exact fabric, copying its colour, print, weave and texture, and keep its real scale: the print should repeat about ${repeats} time${repeats===1?'':'s'} around the waist (${size.waist} cm). Follow the grain naturally over seams and folds.`);

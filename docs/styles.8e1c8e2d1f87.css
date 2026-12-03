@@ -75,6 +75,25 @@ h2{font-size:1.0625rem;font-weight:650;font-stretch:112%;letter-spacing:-.01em;m
 .stage-actions{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
 .stage-actions .hint{margin:0}
 
+/* Sketch checklist */
+.spec{margin-top:22px;padding-top:18px;border-top:1px solid var(--rule)}
+.spec-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.spec-head h3{font-size:.9375rem;font-weight:650;margin:0}
+.spec-status{font-size:.8125rem;color:var(--graphite);margin:6px 0 10px;line-height:1.5}
+.spec-status.reading::before{content:'';display:inline-block;width:10px;height:10px;margin-right:7px;border:2px solid #c9c9c4;border-top-color:var(--ink);border-radius:50%;animation:spin 1s linear infinite;vertical-align:-1px}
+.spec-status.error{color:var(--danger)}
+.spec-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;counter-reset:spec}
+.spec-list li{position:relative;border:1px solid var(--rule);border-radius:6px;background:#fff;padding:6px 30px 6px 9px}
+.spec-part{border:0;padding:0;width:100%;font-size:.75rem;font-weight:650;color:var(--chalk);background:none}
+.spec-detail{border:0;padding:0;width:100%;resize:vertical;font-size:.875rem;line-height:1.4;background:none;min-height:2.8em}
+.spec-remove{position:absolute;top:4px;right:4px;border:0;background:none;color:var(--graphite);font-size:1.1rem;line-height:1;padding:2px 6px}
+.spec-part:focus-visible,.spec-detail:focus-visible{outline:0}.spec-list li:focus-within{border-color:var(--chalk);box-shadow:0 0 0 1px var(--chalk)}
+.checks{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:12px;font-size:.8125rem;color:var(--graphite)}
+.checks label{display:flex;align-items:center;gap:6px}.checks input{accent-color:var(--ink)}
+.badge{display:inline-block;margin-top:4px;font-size:.75rem;font-weight:600;padding:2px 7px;border-radius:4px}
+.badge.ok{background:#e3f0e7;color:#25633d}.badge.warn{background:#fbeee0;color:#8a4b12}
+.check-list{margin:6px 0 0;padding-left:18px;font-size:.875rem;line-height:1.5}
+
 /* Fitting bar + tape */
 .fitting{border-top:1px solid var(--rule);padding:22px clamp(16px,3vw,36px) 26px;background:var(--paper)}
 .fit-row{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:end}

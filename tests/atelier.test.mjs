@@ -63,3 +63,29 @@ test('the ball gown keeps a full skirt, a fitted bodice and stays stable',()=>{
   assert.ok(p.every(Number.isFinite));assert.ok(hemWidth>.45,`hem half-width ${hemWidth.toFixed(2)} m`);
   assert.ok(minY<.15,'reaches the floor');assert.ok(cloth.maxStretch()<1.6);
 });
+import {readPrompt,parseSpec,checkPrompt,parseCheck} from '../src/spec.js';
+import {readImages} from '../src/ai.js';
+const SPEC={garment:'strapless ball gown',summary:'A full gown.',details:[{part:'Neckline',detail:'straight strapless neckline with beaded trim'},{part:'Waist',detail:'small bow at centre front waist'},{part:'Skirt',detail:'cascading ruffle down the wearer\'s left side'},{part:'Back',detail:'lace-up back'}]};
+test('sketch readings are parsed safely, even wrapped in code fences',()=>{
+  const s=parseSpec('```json\n'+JSON.stringify({...SPEC,details:[...SPEC.details,{part:'',detail:'  '},{detail:'pleated tulle overlay'}]})+'\n```');
+  assert.equal(s.details.length,5);assert.equal(s.details[4].part,'Other');assert.equal(s.garment,'strapless ball gown');
+  assert.throws(()=>parseSpec('{"details":[]}'),/could not pick out/);assert.throws(()=>parseSpec('no json here'),/could not be read/);
+  assert.ok(readPrompt({garmentText:'a ball gown',notes:'side zip'}).includes('Designer\'s notes (these are true even if not visible): side zip'));
+});
+test('the photo brief lists every checked detail and any fixes',()=>{
+  const b=buildBrief({...base,spec:SPEC,fixes:['Waist: small bow at centre front waist']});
+  for(const t of ['1. Neckline: straight strapless neckline with beaded trim','4. Back: lace-up back','technical drawing to copy','IMPORTANT: a previous attempt left out or changed these details','small bow'])assert.ok(b.text.includes(t),t);
+});
+test('photo checks report missing, hidden and added details',()=>{
+  assert.ok(checkPrompt(SPEC,'front').includes('3. Skirt: cascading ruffle'));
+  const c=parseCheck(JSON.stringify({items:[{n:1,status:'present'},{n:2,status:'missing',note:'no bow'},{n:3,status:'present'},{n:4,status:'hidden'},{n:9,status:'missing'}],extras:['added straps']}),SPEC);
+  assert.equal(c.present,2);assert.deepEqual(c.missing,['Waist: small bow at centre front waist (no bow)']);assert.equal(c.hidden.length,1);assert.deepEqual(c.extras,['added straps']);
+});
+test('sketch reading calls Gemini for JSON and fal.ai vision for text',async()=>{
+  let sent;const g=async(url,o)=>{sent=[url,JSON.parse(o.body)];return reply(200,{output_text:JSON.stringify(SPEC)});};
+  assert.equal(parseSpec(await readImages({provider:'gemini',key:'k',prompt:'p',images:['data:image/jpeg;base64,AA=='],schema:{type:'object'},fetchImpl:g})).details.length,4);
+  assert.equal(sent[1].model,'gemini-3.8-flash');assert.deepEqual(sent[1].response_format,{type:'text',mime_type:'application/json',schema:{type:'object'}});
+  const f=async(url,o)=>{sent=[url,JSON.parse(o.body)];return reply(200,{output:'{"garment":"g","details":[{"part":"Hem","detail":"scalloped"}]}'});};
+  assert.equal(parseSpec(await readImages({provider:'fal',key:'k',prompt:'p',images:['data:image/jpeg;base64,AA=='],fetchImpl:f})).details[0].detail,'scalloped');
+  assert.equal(sent[0],'https://fal.run/openrouter/router/vision');assert.equal(sent[1].model,'google/gemini-2.5-flash');
+});

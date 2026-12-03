@@ -1,8 +1,8 @@
 // Photoreal rendering through the person's own AI account. Keys stay on the device
 // and requests go straight from the device to the provider.
 export const PROVIDERS={
-  gemini:{label:'Google Gemini',keyHelp:'Create a key at aistudio.google.com → Get API key.',models:['gemini-nano-banana-2.1','gemini-3-pro-image','gemini-3.1-flash-image','gemini-2.5-flash-image'],defaultModel:'gemini-nano-banana-2.1'},
-  fal:{label:'fal.ai',keyHelp:'Create a key at fal.ai → Dashboard → Keys.',models:['fal-ai/gemini-25-flash-image/edit','fal-ai/nano-banana-pro/edit'],defaultModel:'fal-ai/gemini-25-flash-image/edit'}
+  gemini:{label:'Google Gemini',keyHelp:'Create a key at aistudio.google.com → Get API key.',models:['gemini-nano-banana-2.1','gemini-3-pro-image','gemini-3.1-flash-image','gemini-2.5-flash-image'],defaultModel:'gemini-nano-banana-2.1',readers:['gemini-3.8-flash','gemini-3-pro','gemini-2.5-flash'],defaultReader:'gemini-3.8-flash'},
+  fal:{label:'fal.ai',keyHelp:'Create a key at fal.ai → Dashboard → Keys.',models:['fal-ai/gemini-25-flash-image/edit','fal-ai/nano-banana-pro/edit'],defaultModel:'fal-ai/gemini-25-flash-image/edit',readers:['google/gemini-2.5-flash','anthropic/claude-sonnet-5','openai/gpt-6-sol'],defaultReader:'google/gemini-2.5-flash'}
 };
 const GEMINI='https://generativelanguage.googleapis.com/v1beta';
 
@@ -62,5 +62,42 @@ export async function renderPhoto({provider,key,model,prompt,images,signal,fetch
   if(!PROVIDERS[provider])throw new RenderError('Choose an AI service in Settings.');
   if(!key)throw new RenderError('Add your API key in Settings to render photos.');
   try{return await (provider==='gemini'?gemini:fal)({key,model:model||PROVIDERS[provider].defaultModel,prompt,images,signal,fetchImpl});}
+  catch(e){if(e instanceof RenderError||e.name==='AbortError')throw e;throw new RenderError(`Couldn't reach ${PROVIDERS[provider].label}. Check your internet connection. (${e.message})`);}
+}
+
+// ---------- Reading images (sketch spec and render checks) ----------
+export function geminiText(json){
+  if(typeof json?.output_text==='string'&&json.output_text)return json.output_text;
+  let out='';
+  for(const step of json?.steps||[])if(step.type==='model_output')for(const c of step.content||[])if(c.type==='text'&&c.text)out+=c.text;
+  if(out)return out;
+  for(const part of json?.candidates?.[0]?.content?.parts||[])if(part.text&&!part.thought)out+=part.text;
+  return out;
+}
+async function geminiRead({key,model,prompt,images,schema,signal,fetchImpl}){
+  const headers={'Content-Type':'application/json','x-goog-api-key':key};
+  const res=await fetchImpl(`${GEMINI}/interactions`,{method:'POST',headers,signal,body:JSON.stringify({
+    model,input:[{type:'text',text:prompt},...images.map(i=>{const {mime,data}=split(i);return {type:'image',mime_type:mime,data};})],
+    response_format:{type:'text',mime_type:'application/json',...(schema?{schema}:{})}
+  })});
+  if(res.ok){const t=geminiText(await res.json());if(t)return t;throw new RenderError('The AI gave an empty reply. Try again.');}
+  if(res.status!==404&&res.status!==400)throw await failure(res,'gemini');
+  const first=await failure(res,'gemini');
+  const legacy=await fetchImpl(`${GEMINI}/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',headers,signal,body:JSON.stringify({
+    contents:[{role:'user',parts:[{text:prompt},...images.map(i=>{const {mime,data}=split(i);return {inline_data:{mime_type:mime,data}};})]}],
+    generationConfig:{responseMimeType:'application/json',temperature:.2}
+  })});
+  if(!legacy.ok)throw legacy.status===404?first:await failure(legacy,'gemini');
+  const t=geminiText(await legacy.json());if(t)return t;throw new RenderError('The AI gave an empty reply. Try again.');
+}
+async function falRead({key,model,prompt,images,signal,fetchImpl}){
+  const res=await fetchImpl('https://fal.run/openrouter/router/vision',{method:'POST',signal,headers:{'Content-Type':'application/json',Authorization:`Key ${key}`},body:JSON.stringify({model,prompt,image_urls:images,temperature:.2})});
+  if(!res.ok)throw await failure(res,'fal');
+  const json=await res.json();if(json.output)return json.output;throw new RenderError('The AI gave an empty reply. Try again.');
+}
+export async function readImages({provider,key,reader,prompt,images,schema,signal,fetchImpl=globalThis.fetch.bind(globalThis)}){
+  if(!PROVIDERS[provider])throw new RenderError('Choose an AI service in Settings.');
+  if(!key)throw new RenderError('Add your API key in Settings so the AI can read your sketch.');
+  try{return await (provider==='gemini'?geminiRead:falRead)({key,model:reader||PROVIDERS[provider].defaultReader,prompt,images,schema,signal,fetchImpl});}
   catch(e){if(e instanceof RenderError||e.name==='AbortError')throw e;throw new RenderError(`Couldn't reach ${PROVIDERS[provider].label}. Check your internet connection. (${e.message})`);}
 }

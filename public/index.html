@@ -28,6 +28,13 @@
       <div class="pair"><button class="btn" id="sketch-camera">Take photo</button><button class="btn" id="sketch-pick">Choose file</button></div>
       <button class="link-btn" id="sketch-remove" hidden>Remove sketch</button>
 
+      <section class="spec" id="spec" aria-labelledby="spec-h" hidden>
+        <div class="spec-head"><h3 id="spec-h">What the AI sees</h3><button class="link-btn" id="spec-read">Read again</button></div>
+        <p class="spec-status" id="spec-status" role="status"></p>
+        <ol class="spec-list" id="spec-list"></ol>
+        <button class="link-btn" id="spec-add" hidden>Add a detail</button>
+      </section>
+
       <label class="field" for="garment-text"><span>What is it?</span><input id="garment-text" maxlength="120" placeholder="e.g. A-line midi dress with cap sleeves"></label>
       <label class="field" for="notes"><span>Details the sketch can't show</span><textarea id="notes" rows="4" maxlength="600" placeholder="Concealed side zip, French seams, lined bodice, 4 cm turned hem…"></textarea></label>
       <label class="field" for="template"><span>3D shape</span><select id="template"></select></label>
@@ -53,6 +60,10 @@
       <div class="stage-actions">
         <button class="btn primary" id="render">Render photo</button>
         <p class="hint" id="render-hint"></p>
+      </div>
+      <div class="checks">
+        <label for="check-renders"><input type="checkbox" id="check-renders"> Check each photo against the sketch</label>
+        <label for="auto-fix"><input type="checkbox" id="auto-fix"> Redo once if details are missing</label>
       </div>
     </section>
 

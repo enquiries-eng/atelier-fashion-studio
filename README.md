@@ -6,7 +6,9 @@ Turn a flat sketch and a photo of your fabric into a photorealistic fitting on a
 
 ## What it does
 
-- **Sketch in, photo out.** Photograph or upload a flat sketch. Atelier writes a detailed brief and an image AI produces a full-length, photorealistic photo of a model wearing that design.
+- **Sketch in, photo out.** Photograph or upload a sketch. Atelier writes a detailed brief and an image AI produces a full-length, photorealistic photo of a model wearing that design.
+- **The AI reads your sketch first.** It studies the drawing and lists every detail it can see: neckline, bodice, bows, ruffles, trims, beading, closures, layers and hem. The list appears under the sketch as *What the AI sees*. Correct, add or remove lines before rendering; every line becomes a requirement in the photo brief.
+- **Each photo is checked against the sketch.** After a render, the AI compares the photo with the sketch and the checklist, marking each detail present, missing or hidden from that angle, and flagging anything added. If details are missing it redoes the photo once, stressing what was left out, and keeps the better result. The check report is shown on each render.
 - **Real sizes.** Pick Woman or Man, then a size on the tape measure in UK, US or EU sizing (women's UK 6–24 / US 2–20 / EU 34–52; men's chest 34–52 in, XS–3XL). Each size becomes body measurements: bust or chest, waist, hips and height (petite, regular or tall). These are given to the AI so the figure matches the size.
 - **Compare sizes.** Turn on *Compare sizes*, tap up to four sizes, and render them together. Later sizes reuse the first model's face so only the body changes.
 - **Your fabric at true scale.** Photograph a fabric, enter how wide the photographed area is, and choose the fabric type (cotton, linen, silk satin, chiffon, jersey, crepe, wool, denim or velvet). The brief describes the print scale and how that fabric hangs.
@@ -19,8 +21,8 @@ Turn a flat sketch and a photo of your fabric into a photorealistic fitting on a
 
 Photos are made by your own account with one of these providers. Choose **Connect AI**, pick the service and paste your key.
 
-- **Google Gemini:** create a key at Google AI Studio (aistudio.google.com → Get API key). The default model is `gemini-nano-banana-2.1`. Others can be chosen in settings, including any model name you type in.
-- **fal.ai:** create a key in the fal.ai dashboard. The default endpoint is `fal-ai/gemini-25-flash-image/edit`.
+- **Google Gemini:** create a key at Google AI Studio (aistudio.google.com → Get API key). Photos use `gemini-nano-banana-2.1`; sketch reading and checks use `gemini-3.8-flash`. Both can be changed in settings.
+- **fal.ai:** create a key in the fal.ai dashboard. Photos use `fal-ai/gemini-25-flash-image/edit`; reading and checks use `openrouter/router/vision` with `google/gemini-2.5-flash`.
 
 The provider charges you directly, typically a few pence per image depending on the model. The key is stored only on your device. When you render, your sketch, fabric photo, any saved model image and the brief are sent to that provider.
 
@@ -51,7 +53,8 @@ The Android app is a Capacitor wrapper (`com.enquiries.atelier`) using the same 
 
 - `src/sizes.js`: UK/US/EU size charts and measurements.
 - `src/brief.js`: the photo brief: body, sketch, fabric scale, drape, pose and setting.
-- `src/ai.js`: Google Gemini and fal.ai requests and error handling.
+- `src/ai.js`: Google Gemini and fal.ai requests (images and image reading) and error handling.
+- `src/spec.js`: reading a sketch into a checklist and checking renders against it.
 - `src/app.js`: the studio interface, renders and settings.
 - `src/engine/`: 3D mannequin, cloth simulation and sketch tracing (adapted from Drape Studio).
 - `tests/`: sizes, briefs, AI responses, cloth stability and sketch tracing.
