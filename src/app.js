@@ -7,6 +7,7 @@ import {PROVIDERS,renderPhoto} from './ai.js';
 import {getItem,setItem,loadImage,squareCanvas,fitCanvas,averageColour} from './media.js';
 import {DEFAULT as ENGINE_DEFAULT,FABRICS,GARMENTS,normaliseDesign} from './engine/design.js';
 import {traceSketch,describeShape,classifyShape,fitSketch} from './engine/sketch.js';
+import {templateFromText} from './garment-words.js';
 
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -69,7 +70,7 @@ function sync(){
   $('#sketch-remove').hidden=!images.sketch;$('#fabric-scale').hidden=!images.fabric;$('#colour-row').hidden=!!images.fabric;
   $('#model-lock').hidden=!images.modelRef;if(images.modelRef)$('#model-ref').src=images.modelRef;
   const compat=GARMENTS[state.template].bodyType===body;
-  $('#template-hint').textContent=compat?'The 3D preview uses the nearest of five basic shapes. The photo follows your sketch.':`The 3D figure only offers this shape on the ${body==='men'?'woman':'man'}, so it shows a ${body==='men'?'T-shirt':'dress'}. The photo still follows your sketch.`;
+  $('#template-hint').textContent=compat?'The 3D preview uses the nearest of six basic shapes. The photo follows your sketch.':`The 3D figure only offers this shape on the ${body==='men'?'woman':'man'}, so it shows a ${body==='men'?'T-shirt':'dress'}. The photo still follows your sketch.`;
   // Render button
   const count=state.compare?selected.size:1,p=PROVIDERS[settings.provider];
   $('#render').textContent=!settings.key?'Connect AI to render':count>1?`Render ${count} sizes`:'Render photo';
@@ -97,17 +98,24 @@ async function applyFabricTo3D(){if(!viewer)return;if(images.fabric){const img=a
 function rebuild3D(){if(!viewer)return;clearTimeout(rebuildTimer);rebuildTimer=setTimeout(()=>{viewer.setDesign(engineDesign());},120);}
 function setMode(m){mode=m;$('#photo-pane').hidden=m!=='photo';$('#three-pane').hidden=m!=='3d';sync();if(m==='3d')ensureViewer().then(v=>{v?.resize();v?.view(state.view);});}
 
+// Picks the 3D shape from the words in "What is it?".
+let wordTimer;
+function matchTemplate(quiet=false){
+  const k=templateFromText(state.garmentText);
+  if(k&&k!==state.template){state.template=k;state.length=null;state.flare=null;sync();rebuild3D();if(!quiet)toast(`3D shape set to ${GARMENTS[k].name.toLowerCase()}.`);}
+}
+
 // ---------- Uploads ----------
 async function addSketch(file){
   let img;try{img=await loadImage(file);}catch(e){toast(e.message);return;}
   images.sketch=toJpeg(fitCanvas(img,1024));setItem('sketch',images.sketch);
   try{
     const small=fitCanvas(img,320),shape=describeShape(traceSketch(small.getContext('2d').getImageData(0,0,small.width,small.height)));
-    const garment=classifyShape(shape),fit=fitSketch(shape,engineDesign(),garment);
+    const garment=templateFromText(state.garmentText)||classifyShape(shape),fit=fitSketch(shape,engineDesign(),garment);
     state.template=garment;state.length=fit.design.length;state.flare=fit.design.flare;
     if(!state.garmentText)state.garmentText=GARMENTS[garment].name;
     toast(`Sketch added. Its outline reads as ${GARMENTS[garment].name.toLowerCase()} for the 3D preview.`);
-  }catch{state.length=null;state.flare=null;toast('Sketch added. Its outline could not be traced for 3D, but photo renders will follow it.');}
+  }catch{state.length=null;state.flare=null;const k=templateFromText(state.garmentText);if(k)state.template=k;toast('Sketch added. Its outline could not be traced for 3D, but photo renders will follow it.');}
   sync();rebuild3D();
 }
 async function addFabric(file){
@@ -221,7 +229,7 @@ document.addEventListener('click',async e=>{
 for(const [id,key] of [['age','age'],['complexion','complexion'],['hair','hair'],['setting','setting']])$('#'+id).addEventListener('change',e=>{state[key]=e.target.value;if(images.modelRef&&key!=='setting')toast('A saved model is in use, so its look is kept. Choose “Change” to apply this.');sync();});
 $('#template').addEventListener('change',e=>{state.template=e.target.value;state.length=null;state.flare=null;sync();rebuild3D();});
 $('#fabric-kind').addEventListener('change',e=>{state.fabricKind=e.target.value;sync();rebuild3D();});
-$('#garment-text').addEventListener('input',e=>{state.garmentText=e.target.value;save();});
+$('#garment-text').addEventListener('input',e=>{state.garmentText=e.target.value;save();clearTimeout(wordTimer);wordTimer=setTimeout(matchTemplate,700);});
 $('#notes').addEventListener('input',e=>{state.notes=e.target.value;save();});
 $('#colour-name').addEventListener('input',e=>{state.colourName=e.target.value;save();});
 $('#colour').addEventListener('input',e=>{state.colour=e.target.value;save();viewer?.setAppearance(engineDesign());});
@@ -231,7 +239,7 @@ $('#dialog').addEventListener('click',e=>{if(e.target===$('#dialog'))$('#dialog'
 wireUpload('sketch',addSketch);wireUpload('fabric',addFabric);
 
 // ---------- Start ----------
-renderStatic();sync();
+renderStatic();sync();matchTemplate(true);
 Promise.all(['sketch','fabric','modelRef','renders'].map(k=>getItem(k,k==='renders'?[]:''))).then(([sketch,fabric,modelRef,saved])=>{
   const ok=v=>typeof v==='string'&&/^data:image\/(jpeg|png|webp);base64,/.test(v);
   images.sketch=ok(sketch)?sketch:'';images.fabric=ok(fabric)?fabric:'';images.modelRef=ok(modelRef)?modelRef:'';

@@ -48,3 +48,18 @@ test('fal.ai sends the key, references and returns the image',async()=>{
   assert.equal(sent[0],'https://fal.run/fal-ai/gemini-25-flash-image/edit');assert.equal(sent[1].headers.Authorization,'Key abc');
   assert.deepEqual(JSON.parse(sent[1].body).image_urls,['data:image/jpeg;base64,AA==']);
 });
+import {templateFromText} from '../src/garment-words.js';
+import {GARMENTS} from '../src/engine/design.js';
+test('typed garment names choose the 3D shape',()=>{
+  for(const [t,k] of [['a ball gown','ballgown'],['Strapless bridal gown','ballgown'],['A-line midi dress','aline'],['pencil skirt','skirt'],['silk slip dress','column'],['wide-leg trousers','trousers'],['oversized tee','tshirt'],['something new','']])assert.equal(templateFromText(t),k,t);
+});
+test('the ball gown keeps a full skirt, a fitted bodice and stays stable',()=>{
+  const body=bodyFor('women',findSize('women','w12'),'regular'),g=GARMENTS.ballgown;
+  const cloth=new Cloth({garment:'ballgown',...body,length:g.length,flare:g.flare,ease:g.ease},48,30);
+  for(let i=0;i<300;i++)cloth.step();
+  const p=cloth.positions;let hemWidth=0,minY=Infinity;
+  for(let i=0;i<p.length;i+=3){minY=Math.min(minY,p[i+1]);}
+  for(let i=0;i<p.length;i+=3)if(p[i+1]<minY+.08)hemWidth=Math.max(hemWidth,Math.abs(p[i]));
+  assert.ok(p.every(Number.isFinite));assert.ok(hemWidth>.45,`hem half-width ${hemWidth.toFixed(2)} m`);
+  assert.ok(minY<.15,'reaches the floor');assert.ok(cloth.maxStretch()<1.6);
+});

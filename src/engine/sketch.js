@@ -99,6 +99,7 @@ export function classifyShape(f){
   if(f.legs>.55)return 'trousers';
   if(f.wTop>f.wMid*1.28&&f.wTop>f.wHem*1.12)return 'tshirt';
   if((f.tMin<.14&&f.aspect<1.7)||f.aspect<1.2)return 'skirt';
+  if(f.wHem>.7&&f.wHem/f.wWaist>2.6)return 'ballgown';
   return f.wHem/f.wWaist>1.4?'aline':'column';
 }
 

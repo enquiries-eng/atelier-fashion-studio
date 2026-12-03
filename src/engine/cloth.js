@@ -17,8 +17,9 @@ export class Cloth {
     const d=this.design;
     this.body=bodyProfile(d);this.fitBody=bodyProfile(d,true);
     if(['tshirt','trousers'].includes(d.garment)){this.setPattern(tailoredPattern(d,this.body,this.fitBody,columns));return;}
-    this.tubes=[{start:0,rows,columns}];
     const top=this.body.garmentTop,fit=this.fitBody;
+    if(d.garment==='ballgown'){this.buildGown(top,fit,columns===48?72:columns,rows);return;}
+    this.tubes=[{start:0,rows,columns}];
     for(let row=0;row<=rows;row++) {
       const t=row/rows, y=top-t*d.length/100;
       let radius;
@@ -37,9 +38,35 @@ export class Cloth {
         if(row===0) this.pinned[row*columns+col]=1;
       }
     }
-    this.rest.set(this.positions); this.previous.set(this.positions);
+    this.finish(top,columns);
+  }
+  // Ball gown: boned bodice held to the body down to the waist, then a full skirt
+  // over an invisible petticoat that keeps its bell shape while the fabric folds.
+  buildGown(top,fit,columns,rows){
+    const d=this.design,waistY=fit.waistY,hem=Math.max(.045,top-d.length/100);
+    const bodiceRows=Math.max(4,Math.round(rows*(top-waistY)/(top-hem))),skirtRows=rows;
+    rows=bodiceRows+skirtRows;this.columns=columns;this.rows=rows;this.count=columns*(rows+1);
+    this.positions=new Float32Array(this.count*3);this.pinned=new Uint8Array(this.count);this.tubes=[{start:0,rows,columns}];
+    const waist=bodySection(waistY,fit),volume=.1+d.flare/100*.5,base=(waist?.rx||fit.waist)+.012+d.ease/2500;
+    const bell=u=>Math.pow(Math.sin(Math.min(1,Math.max(0,u))*Math.PI/2),.85);
+    this.gown={waistY,hem,radius:y=>base+volume*bell((waistY-y)/(waistY-hem))};
+    for(let row=0;row<=rows;row++){
+      const bodice=row<=bodiceRows,y=bodice?top-(top-waistY)*row/bodiceRows:waistY-(waistY-hem)*(row-bodiceRows)/skirtRows;
+      const u=bodice?0:(row-bodiceRows)/skirtRows,section=bodySection(y,fit),r=this.gown.radius(y);
+      for(let col=0;col<columns;col++){
+        const theta=col/columns*Math.PI*2,fold=Math.sin(theta*14)*(.004+u*.034),idx=(row*columns+col)*3;
+        const point=bodice&&section?sectionPoint(section,theta,.006+d.ease/3000):{x:Math.sin(theta)*(r+fold),z:Math.cos(theta)*(r*.94+fold)};
+        this.positions[idx]=point.x;this.positions[idx+1]=y;this.positions[idx+2]=point.z;
+        if(bodice)this.pinned[row*columns+col]=1;
+      }
+    }
+    this.finish(top,columns,true);
+  }
+  finish(top,columns,keepPins=false){
+    const rows=this.rows;
+    this.previous=this.positions.slice();this.rest=this.positions.slice();
     this.support=this.positions.slice();
-    const supportSection=bodySection(top,this.body);
+    const supportSection=keepPins?null:bodySection(top,this.body);
     if(supportSection)for(let c=0;c<columns;c++){
       const k=c*3,point=projectOutsideSection(this.support[k],this.support[k+2],supportSection);
       this.support[k]=point.x;this.support[k+2]=point.z;
@@ -117,6 +144,10 @@ export class Cloth {
         const dx=p[k]-cx, dz=p[k+2];
         const len=Math.sqrt((dx/rxLeg)**2+(dz/(leg.rz+.006))**2);
         if(len<1 && len>1e-6){p[k]=cx+dx/len;p[k+2]=dz/len;}
+      }
+      if(this.gown&&y<this.gown.waistY){
+        const r=this.gown.radius(y)-.02,rz=r*.94,len=Math.hypot(p[k]/r,p[k+2]/rz);
+        if(len<1&&len>1e-6){p[k]/=len;p[k+2]/=len;}
       }
       p[k+1]=Math.max(.035,p[k+1]);
     }

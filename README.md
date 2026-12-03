@@ -28,7 +28,7 @@ The provider charges you directly, typically a few pence per image depending on 
 
 - Photos come from a generative AI. They show how the design is likely to look on that body, not a measured fit. Results vary between attempts; render again or add notes if a detail is missed.
 - Size charts are typical UK high-street body measurements; individual brands differ by a few centimetres.
-- The 3D view offers five basic shapes (A-line dress, column dress, skirt, T-shirt, trousers). Trousers and T-shirts are on the male figure, dresses and skirts on the female figure. It does not model seams or construction.
+- The 3D view offers six basic shapes (ball gown, A-line dress, column dress, skirt, T-shirt, trousers), chosen from the words in "What is it?" or the traced sketch outline. Trousers and T-shirts are on the male figure, gowns, dresses and skirts on the female figure. Shaded illustrations, or sketches showing several views, usually cannot be traced; type the garment name instead. It does not model seams or construction.
 - Renders stay in this browser's storage until you delete them. Clearing site data removes them, so download the ones you want to keep.
 
 ## Build

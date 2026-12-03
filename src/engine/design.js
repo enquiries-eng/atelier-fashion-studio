@@ -7,6 +7,7 @@ export const FABRICS = {
 export const GARMENTS = {
   aline: { name: 'A-line dress', type: 'Bandeau · flared', bodyType:'women', minLength:40, maxLength:118, length: 98, flare: 65, ease: 12, top: 1.34 },
   column: { name: 'Column dress', type: 'Bandeau · straight', bodyType:'women', minLength:40, maxLength:118, length: 108, flare: 12, ease: 10, top: 1.34 },
+  ballgown: { name: 'Ball gown', type: 'Strapless bodice · full skirt', bodyType:'women', minLength:90, maxLength:140, length: 128, flare: 62, ease: 6, top: 1.34 },
   skirt: { name: 'Midi skirt', type: 'Waist-supported · flared', bodyType:'women', minLength:40, maxLength:90, length: 70, flare: 75, ease: 16, top: 1.01 },
   tshirt: {name:'Crew-neck T-shirt',type:'Short sleeve · relaxed',bodyType:'men',length:66,flare:8,ease:18,minLength:45,maxLength:85},
   trousers: {name:'Straight trousers',type:'Full length · two legs',bodyType:'men',length:103,flare:10,ease:14,minLength:65,maxLength:118}
@@ -19,7 +20,7 @@ export const BODY_PRESETS = {
   men:{name:'Men',height:178,chest:100,ribcage:88,waist:86,hips:100,inseam:82,shoulders:46}
 };
 export const DEFAULT = { garment:'aline', fabric:'cotton', colour:'#72516d', pattern:'solid', length:98, flare:65, ease:12, body:100, bodyType:'women',height:176,chest:92,ribcage:78,waist:72,hips:98,inseam:80,shoulders:40,fitChest:92,fitRibcage:78,fitWaist:72,fitHips:98,weight:140,stretch:12,stiffness:62,texture:'',textureScale:20,textureAngle:0,textureMirror:false };
-export const LIMITS = { length:[40,118],flare:[0,100],ease:[0,40],body:[85,120],height:[145,200],chest:[70,140],ribcage:[60,115],waist:[55,135],hips:[75,150],inseam:[60,100],shoulders:[32,54],fitChest:[70,140],fitRibcage:[60,115],fitWaist:[55,135],fitHips:[75,150],weight:[60,400],stretch:[0,100],stiffness:[0,100],textureScale:[3,150],textureAngle:[0,180] };
+export const LIMITS = { length:[40,140],flare:[0,100],ease:[0,40],body:[85,120],height:[145,200],chest:[70,140],ribcage:[60,115],waist:[55,135],hips:[75,150],inseam:[60,100],shoulders:[32,54],fitChest:[70,140],fitRibcage:[60,115],fitWaist:[55,135],fitHips:[75,150],weight:[60,400],stretch:[0,100],stiffness:[0,100],textureScale:[3,150],textureAngle:[0,180] };
 export const FABRIC_ID=/^[a-z0-9-]{1,40}$/;
 const IMAGE_URL=/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 export function validImage(value,max=500_000){return typeof value==='string' && value.length<max && IMAGE_URL.test(value) ? value : '';}
