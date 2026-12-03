@@ -90,8 +90,13 @@ async function geminiRead({key,model,prompt,images,schema,signal,fetchImpl}){
   if(!legacy.ok)throw legacy.status===404?first:await failure(legacy,'gemini');
   const t=geminiText(await legacy.json());if(t)return t;throw new RenderError('The AI gave an empty reply. Try again.');
 }
+// Some models must "think" before answering and reject requests with reasoning
+// off; others don't support it. Start without and switch it on when required.
+const NEEDS_REASONING=/reasoning[^.]*(mandatory|required|cannot be disabled|must be enabled)/i;
 async function falRead({key,model,prompt,images,signal,fetchImpl}){
-  const res=await fetchImpl('https://fal.run/openrouter/router/vision',{method:'POST',signal,headers:{'Content-Type':'application/json',Authorization:`Key ${key}`},body:JSON.stringify({model,prompt,image_urls:images,temperature:.2})});
+  const send=reasoning=>fetchImpl('https://fal.run/openrouter/router/vision',{method:'POST',signal,headers:{'Content-Type':'application/json',Authorization:`Key ${key}`},body:JSON.stringify({model,prompt,image_urls:images,temperature:.2,reasoning})});
+  let res=await send(false);
+  if(!res.ok){const err=await failure(res,'fal');if(!NEEDS_REASONING.test(err.message))throw err;res=await send(true);}
   if(!res.ok)throw await failure(res,'fal');
   const json=await res.json();if(json.output)return json.output;throw new RenderError('The AI gave an empty reply. Try again.');
 }

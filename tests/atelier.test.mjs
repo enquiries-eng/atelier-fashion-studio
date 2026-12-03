@@ -96,3 +96,8 @@ test('a retired reading model is skipped and the working one remembered',async()
   assert.deepEqual(tried,['google/gemini-2.5-flash','google/gemini-3.8-flash']);assert.equal(remembered,'google/gemini-3.8-flash');
   await assert.rejects(readImages({provider:'fal',key:'k',prompt:'p',images:[],fetchImpl:async()=>reply(401,{detail:'bad key'})}),/rejected the API key/);
 });
+test('reading switches reasoning on when a model insists on it',async()=>{
+  const flags=[];const f=async(url,o)=>{const r=JSON.parse(o.body).reasoning;flags.push(r);return r?reply(200,{output:'{"garment":"g","details":[{"part":"Hem","detail":"scalloped"}]}'}):reply(400,{detail:'Reasoning is mandatory for this endpoint and cannot be disabled.'});};
+  assert.equal(parseSpec(await readImages({provider:'fal',key:'k',prompt:'p',images:[],fetchImpl:f})).details[0].detail,'scalloped');
+  assert.deepEqual(flags,[false,true]);
+});
