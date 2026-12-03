@@ -52,6 +52,38 @@ h2{font-size:1.0625rem;font-weight:650;font-stretch:112%;letter-spacing:-.01em;m
 .drop-empty svg{width:44px;fill:none;stroke:#a6a7a2;stroke-width:1.4;margin-bottom:6px}
 .drop.dragging{border-color:var(--chalk);background:var(--chalk-soft)}
 
+/* Fabrics */
+.fabric-intro{margin:-6px 0 14px}
+.fabric-list{display:flex;flex-direction:column;gap:14px}
+.fab{border:1px solid var(--rule);border-radius:8px;background:#fff;padding:12px}
+.fab-head{display:flex;align-items:center;gap:9px}
+.fab-letter{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-stretch:90%;font-size:.875rem;color:#fff;background:var(--m)}
+.fab-name{flex:1;min-width:0;border:0;border-bottom:1px solid transparent;font-weight:620;font-size:.9375rem;padding:3px 0;background:none}.fab-name:hover{border-bottom-color:var(--rule)}
+.fab-remove{border:0;background:none;font-size:1.2rem;color:var(--graphite);padding:0 4px}
+.fab-row{display:flex;gap:12px;align-items:center;margin-top:10px}
+.fab-swatch{flex:none;width:76px;height:76px;border-radius:6px;overflow:hidden;border:1px solid var(--rule);background:#f1f1ef;display:grid}
+.fab-swatch img{width:100%;height:100%;object-fit:cover}.fab-swatch span{display:block;width:100%;height:100%}
+.fab-swatch.dragging{outline:2px solid var(--chalk)}
+.fab-actions{display:flex;flex-direction:column;gap:6px;align-items:flex-start;min-width:0}
+.btn.small{padding:6px 10px;font-size:.8125rem}
+.fab .field{margin-top:12px}.fab .field>span:first-child{font-size:.8125rem}
+.fab .field input,.fab .field select{padding:7px 9px;font-size:.875rem}
+.add-fabric{margin-top:14px;width:100%;border-style:dashed}
+.mark-btn{width:100%;margin-top:8px}
+.drop img.marks-overlay{position:absolute;inset:0;opacity:.55;pointer-events:none;background:transparent}
+
+/* Fabric marking dialog */
+.marker{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:20px}
+.marker-stage{position:relative;background:#fff;border:1px solid var(--rule);border-radius:6px;overflow:hidden;touch-action:none;align-self:start}
+.marker-stage canvas{display:block;width:100%;height:auto}
+.marker-stage canvas.paint{position:absolute;inset:0;opacity:.55;cursor:crosshair}
+.marker-tools{display:flex;flex-direction:column;gap:10px}
+.marker-tools .pen{display:flex;align-items:center;gap:9px;border:1px solid var(--rule);background:#fff;border-radius:6px;padding:8px 10px;text-align:left;font-size:.875rem}
+.marker-tools .pen[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.marker-tools .pen i{width:16px;height:16px;border-radius:50%;background:var(--m);flex:none}
+.marker-tools label{font-size:.8125rem;color:var(--graphite);display:flex;flex-direction:column;gap:4px}
+.marker-tools .row{display:flex;gap:8px}
+
 /* Segmented controls */
 .seg{display:inline-flex;background:var(--backdrop);border-radius:7px;padding:3px;gap:2px}
 .seg button{border:0;background:none;border-radius:5px;padding:7px 12px;font-size:.875rem;font-weight:560;color:var(--graphite);white-space:nowrap}
@@ -162,6 +194,7 @@ details.brief summary{cursor:pointer;font-size:.875rem;color:var(--chalk)}detail
   .measures{margin-left:0;width:100%}
   .fit-group select{min-width:0}.fit-row>label.fit-group{flex:1 1 40%}
   .viewer-dlg{grid-template-columns:1fr}
+  .marker{grid-template-columns:1fr}
   .drop,.drop.swatch{aspect-ratio:auto;height:240px}
   .stage-actions .btn.primary{flex:1}
 }

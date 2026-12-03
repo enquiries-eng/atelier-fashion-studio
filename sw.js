@@ -1,5 +1,5 @@
 const CACHE='atelier-v1-20261203';
-const ASSETS=['./','./index.html','./styles.8e1c8e2d1f87.css','./app.815c37dd711c.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png','./fonts/archivo.woff2'];
+const ASSETS=['./','./index.html','./styles.1a9410cd09af.css','./app.31c36c0f0ac9.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png','./fonts/archivo.woff2'];
 self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS)));self.skipWaiting();});
 self.addEventListener('activate',event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('atelier-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
 // Only this site's own files are cached; AI requests go straight to the provider.
