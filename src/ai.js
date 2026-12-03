@@ -2,6 +2,7 @@
 // and requests go straight from the device to the provider.
 export const PROVIDERS={
   gemini:{label:'Google Gemini',keyHelp:'Create a key at aistudio.google.com → Get API key.',models:['gemini-nano-banana-2.1','gemini-3-pro-image','gemini-3.1-flash-image','gemini-2.5-flash-image'],defaultModel:'gemini-nano-banana-2.1',readers:['gemini-3.8-flash','gemini-3-pro','gemini-2.5-flash'],defaultReader:'gemini-3.8-flash'},
+  custom:{label:'your AI service',keyHelp:'Use the API key, base address and model names your provider gives you. Most services follow the OpenAI or OpenRouter format.',models:[],defaultModel:'',readers:[],defaultReader:''},
   fal:{label:'fal.ai',keyHelp:'Create a key at fal.ai → Dashboard → Keys.',models:['fal-ai/gemini-25-flash-image/edit','fal-ai/nano-banana-pro/edit'],defaultModel:'fal-ai/gemini-25-flash-image/edit',readers:['google/gemini-3.8-flash','google/gemini-4-neon','anthropic/claude-sonnet-5.5','openai/gpt-6.2-sol'],defaultReader:'google/gemini-3.8-flash'}
 };
 const GEMINI='https://generativelanguage.googleapis.com/v1beta';
@@ -10,11 +11,12 @@ export class RenderError extends Error{constructor(message,status){super(message
 const split=dataUrl=>{const m=/^data:([^;]+);base64,(.*)$/.exec(dataUrl||'');if(!m)throw new RenderError('A reference image could not be read.');return {mime:m[1],data:m[2]};};
 
 async function failure(res,provider){
+  const label=PROVIDERS[provider].label,Label=label[0].toUpperCase()+label.slice(1);
   let detail='';try{const j=await res.json();detail=j.error?.message||j.detail?.[0]?.msg||j.detail||j.message||'';}catch{}
   if(typeof detail!=='string')detail=JSON.stringify(detail);
-  if(res.status===401||res.status===403)return new RenderError(`${PROVIDERS[provider].label} rejected the API key. Check it in Settings.${detail?` (${detail})`:''}`,res.status);
-  if(res.status===429)return new RenderError(`${PROVIDERS[provider].label} usage limit reached. Wait a minute or check billing on your account.`,429);
-  return new RenderError(detail?`${PROVIDERS[provider].label}: ${detail}`:`${PROVIDERS[provider].label} returned an error (${res.status}).`,res.status);
+  if(res.status===401||res.status===403)return new RenderError(`${Label} rejected the API key. Check it in Settings.${detail?` (${detail})`:''}`,res.status);
+  if(res.status===429)return new RenderError(`${Label} usage limit reached. Wait a minute or check billing on your account.`,429);
+  return new RenderError(detail?`${Label}: ${detail}`:`${Label} returned an error (${res.status}).`,res.status);
 }
 
 // Finds the generated image in any of the response shapes Google has used.
@@ -58,10 +60,11 @@ async function fal({key,model,prompt,images,signal,fetchImpl}){
   return await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(blob);});
 }
 
-export async function renderPhoto({provider,key,model,prompt,images,signal,fetchImpl=globalThis.fetch.bind(globalThis)}){
+export async function renderPhoto({provider,key,model,custom,prompt,images,signal,fetchImpl=globalThis.fetch.bind(globalThis)}){
   if(!PROVIDERS[provider])throw new RenderError('Choose an AI service in Settings.');
   if(!key)throw new RenderError('Add your API key in Settings to render photos.');
-  try{return await (provider==='gemini'?gemini:fal)({key,model:model||PROVIDERS[provider].defaultModel,prompt,images,signal,fetchImpl});}
+  if(provider==='custom'&&(!custom?.baseUrl||!custom?.imageModel))throw new RenderError('Enter your service\'s base address and photo model in AI settings.');
+  try{return await (provider==='gemini'?gemini:provider==='fal'?fal:customRender)({key,model:model||PROVIDERS[provider].defaultModel,custom,prompt,images,signal,fetchImpl});}
   catch(e){if(e instanceof RenderError||e.name==='AbortError')throw e;throw new RenderError(`Couldn't reach ${PROVIDERS[provider].label}. Check your internet connection. (${e.message})`);}
 }
 
@@ -103,9 +106,14 @@ async function falRead({key,model,prompt,images,signal,fetchImpl}){
 // Models get retired; when the chosen one is gone, try the others in turn and
 // report the one that worked so the app can remember it.
 export const RETIRED=/no longer available|no provider|not (a )?valid model|model[^.]*(not found|does not exist|is not supported|deprecated)|unknown model|is not found for api version/i;
-export async function readImages({provider,key,reader,prompt,images,schema,signal,onReader,fetchImpl=globalThis.fetch.bind(globalThis)}){
+export async function readImages({provider,key,reader,custom,prompt,images,schema,signal,onReader,fetchImpl=globalThis.fetch.bind(globalThis)}){
   if(!PROVIDERS[provider])throw new RenderError('Choose an AI service in Settings.');
   if(!key)throw new RenderError('Add your API key in Settings so the AI can read your sketch.');
+  if(provider==='custom'){
+    if(!custom?.baseUrl||!custom?.readModel)throw new RenderError('Enter your service\'s base address and reading model in AI settings.');
+    try{return await customRead({key,custom,prompt,images,signal,fetchImpl});}
+    catch(e){if(e instanceof RenderError||e.name==='AbortError')throw e;throw new RenderError(`Couldn't reach your AI service. Check the base address and your connection. Some services block requests from websites; if so, use the Android app. (${e.message})`);}
+  }
   const first=reader||PROVIDERS[provider].defaultReader,candidates=[first,...PROVIDERS[provider].readers.filter(m=>m!==first)];
   let lastError;
   for(const model of candidates){
@@ -121,4 +129,57 @@ export async function readImages({provider,key,reader,prompt,images,schema,signa
     }
   }
   throw new RenderError(`None of the sketch-reading models are available on ${PROVIDERS[provider].label} right now. Open AI settings and enter a current model name. (${lastError?.message||''})`);
+}
+
+// ---------- Any OpenAI-compatible service (OpenAI, OpenRouter and many regional providers) ----------
+export const CUSTOM_PRESETS={
+  openai:{name:'OpenAI',baseUrl:'https://api.openai.com/v1',method:'images',imageModel:'gpt-image-2.5-sunburst',readModel:'',authHeader:''},
+  openrouter:{name:'OpenRouter',baseUrl:'https://openrouter.ai/api/v1',method:'chat',imageModel:'',readModel:'google/gemini-3.8-flash',authHeader:''},
+  other:{name:'',baseUrl:'',method:'chat',imageModel:'',readModel:'',authHeader:''}
+};
+const base=c=>String(c.baseUrl||'').trim().replace(/\/+$/,'');
+function authHeaders(c,key){const h=String(c.authHeader||'').trim();return h&&h.toLowerCase()!=='authorization'?{[h]:key}:{Authorization:`Bearer ${key}`};}
+const content=(prompt,images)=>[{type:'text',text:prompt},...images.map(url=>({type:'image_url',image_url:{url}}))];
+function chatText(json){
+  const c=json?.choices?.[0]?.message?.content;
+  if(typeof c==='string')return c;
+  if(Array.isArray(c))return c.map(p=>p.text||'').join('');
+  return json?.output_text||'';
+}
+export function chatImage(json){
+  const m=json?.choices?.[0]?.message;
+  for(const img of m?.images||[]){const u=img.image_url?.url||img.imageUrl?.url||img.url;if(u)return u;}
+  if(Array.isArray(m?.content))for(const p of m.content){const u=p.image_url?.url||p.imageUrl?.url;if(u)return u;if(p.type==='image'&&p.data)return `data:${p.mime_type||'image/png'};base64,${p.data}`;}
+  const d=json?.data?.[0];if(d?.b64_json)return `data:image/png;base64,${d.b64_json}`;if(d?.url)return d.url;
+  return '';
+}
+async function toDataUrl(url,fetchImpl,signal){
+  if(url.startsWith('data:'))return url;
+  const blob=await (await fetchImpl(url,{signal})).blob();
+  return await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(blob);});
+}
+function dataUrlBlob(u){const {mime,data}=split(u),bin=atob(data),bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);return new Blob([bytes],{type:mime});}
+async function customRender({key,custom,prompt,images,signal,fetchImpl}){
+  let res;
+  if(custom.method==='images'){
+    const form=new FormData();form.append('model',custom.imageModel);form.append('prompt',prompt);form.append('n','1');form.append('size','1024x1536');
+    images.forEach((u,i)=>form.append('image[]',dataUrlBlob(u),`reference-${i+1}.jpg`));
+    res=await fetchImpl(`${base(custom)}/images/edits`,{method:'POST',signal,headers:authHeaders(custom,key),body:form});
+  }else{
+    res=await fetchImpl(`${base(custom)}/chat/completions`,{method:'POST',signal,headers:{'Content-Type':'application/json',...authHeaders(custom,key)},body:JSON.stringify({model:custom.imageModel,messages:[{role:'user',content:content(prompt,images)}],modalities:['image','text']})});
+  }
+  if(!res.ok)throw await failure(res,'custom');
+  const json=await res.json(),url=chatImage(json);
+  if(!url)throw new RenderError(`Your AI service replied without an image.${chatText(json)?` It said: “${chatText(json).slice(0,200)}”`:''} Check that the photo model can create images, and the photo method in AI settings.`);
+  return await toDataUrl(url,fetchImpl,signal);
+}
+async function customRead({key,custom,prompt,images,signal,fetchImpl}){
+  const res=await fetchImpl(`${base(custom)}/chat/completions`,{method:'POST',signal,headers:{'Content-Type':'application/json',...authHeaders(custom,key)},body:JSON.stringify({model:custom.readModel,messages:[{role:'user',content:content(prompt,images)}],temperature:.2})});
+  if(!res.ok)throw await failure(res,'custom');
+  const t=chatText(await res.json());if(t)return t;throw new RenderError('Your AI service gave an empty reply. Check the reading model can look at images.');
+}
+// Small request that checks the address, key and reading model work.
+export async function testConnection(settings,fetchImpl){
+  const reply=await readImages({...settings,prompt:'Reply with the single word OK.',images:[],fetchImpl});
+  return String(reply).trim().slice(0,60);
 }

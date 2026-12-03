@@ -11,6 +11,10 @@ export const FABRIC_KINDS={
   denim:{label:'Denim',engine:'denim',drape:'stiff mid-weight denim twill that stands away from the body, with firm creases and visible twill texture'},
   velvet:{label:'Velvet',engine:'satin',drape:'heavy velvet with deep pile that catches light and shadow, falling in heavy rounded folds'}
 };
+// Marker colours for painting where fabrics B to E go on the sketch.
+export const MARKERS=[{hex:'#9aa0a6',name:'grey'},{hex:'#e0399b',name:'pink'},{hex:'#1e8fe0',name:'blue'},{hex:'#f29a0c',name:'orange'},{hex:'#22a861',name:'green'}];
+export const MAX_FABRICS=5;
+export const letter=i=>String.fromCharCode(65+i);
 export const VIEWS={
   front:'standing facing the camera, relaxed natural pose, arms slightly away from the body so the garment silhouette is clear',
   threequarter:'standing turned three-quarters to the camera, relaxed pose',
@@ -36,7 +40,9 @@ export const HAIR={
 // Builds the text instruction and the ordered list of reference images.
 export function buildBrief(s){
   const size=findSize(s.bodyType,s.size),man=s.bodyType==='men',height=HEIGHTS[s.bodyType][s.height]||HEIGHTS[s.bodyType].regular;
-  const fabric=FABRIC_KINDS[s.fabricKind]||FABRIC_KINDS.cotton,images=[],lines=[];
+  const images=[],lines=[];
+  const fabrics=s.fabrics?.length?s.fabrics:[{name:'',use:'',kind:s.fabricKind,width:s.fabricWidth,colour:s.colour,colourName:s.colourName,image:s.fabric}];
+  let markedRef='';
   const ref=img=>{images.push(img);return `Image ${images.length}`;};
   lines.push(`Create a photorealistic, full-length fashion photograph for a designer's fitting, 3:4 portrait, shot on a professional camera with natural skin texture and true-to-life colour.`);
   const model=`a ${man?'male':'female'} model in ${man?'his':'her'} ${s.age}, with ${s.complexion} skin and ${s.hair} hair`;
@@ -47,6 +53,11 @@ export function buildBrief(s){
     :`Body: a woman who wears ${sizeSummary(size,'women')} — bust ${size.bust} cm, waist ${size.waist} cm, hips ${size.hips} cm, height ${height.cm} cm.`);
   lines.push(`Show these proportions accurately and naturally; do not slim, idealise or exaggerate the figure.`);
   if(s.sketch)lines.push(`${ref(s.sketch)} is the designer's flat sketch of the garment. Reproduce its design exactly: silhouette, length, neckline, sleeves, closures, seams, pockets and every drawn detail, fitted to this body. Do not add details that are not in the sketch and do not copy the paper or pencil lines.`);
+  if(s.marked&&fabrics.some((f,i)=>i>0&&f.marked)){
+    markedRef=ref(s.marked);
+    const legend=fabrics.map((f,i)=>i>0&&f.marked?`${MARKERS[i].name} = fabric ${letter(i)}${f.name?` (${f.name})`:''}`:'').filter(Boolean).join(', ');
+    lines.push(`${markedRef} is the same sketch with coloured markings showing where the fabrics change: ${legend}. Unmarked areas are fabric A. Follow these placements exactly, including small areas such as darts, panels, piping or facings. The markings themselves must not appear in the photo.`);
+  }
   lines.push(`Garment: ${s.garmentText||s.spec?.garment||'the garment in the sketch'}.${s.notes?` Designer's notes: ${s.notes}.`:''}`);
   if(s.spec?.details?.length){
     lines.push(`Required design details, checked by the designer. Every one must be clearly and accurately visible wherever this camera angle shows that part of the garment, in the stated position and proportion:`);
@@ -54,12 +65,25 @@ export function buildBrief(s){
     lines.push(`Treat the sketch as a technical drawing to copy, not as inspiration. Do not simplify, merge or leave out any listed detail, and add nothing that is not listed or drawn.`);
   }
   if(s.fixes?.length)lines.push(`IMPORTANT: a previous attempt left out or changed these details. Make each one prominent and correct this time: ${s.fixes.join('; ')}.`);
-  if(s.fabric){
-    const repeats=Math.max(1,Math.round(size.waist/s.fabricWidth));
-    lines.push(`${ref(s.fabric)} is a photo of the actual fabric. The photographed area is ${s.fabricWidth} cm wide. Make the garment from this exact fabric, copying its colour, print, weave and texture, and keep its real scale: the print should repeat about ${repeats} time${repeats===1?'':'s'} around the waist (${size.waist} cm). Follow the grain naturally over seams and folds.`);
-  }else lines.push(`Fabric colour: ${s.colourName||s.colour}.`);
-  lines.push(`The fabric is ${fabric.label.toLowerCase()}: ${fabric.drape}. Show realistic drape, gravity, folds and fit tension for this fabric on this exact body size.`);
+  lines.push(...fabricLines(fabrics,ref,size,!!markedRef));
   lines.push(`Pose: ${VIEWS[s.view]||VIEWS.front}. Setting: ${SETTINGS[s.setting]||SETTINGS.studio}. Whole figure from head to feet in frame with simple shoes that suit the outfit.`);
   lines.push(`No text, no watermark, no logos, no extra people, no mannequin.`);
   return {text:lines.join('\n'),images,size,height};
+}
+
+function fabricLines(list,ref,size,marked){
+  const multi=list.length>1,out=[];
+  if(multi)out.push(`The garment uses ${list.length} different fabrics. Fabric A is the main fabric for every part not given to another fabric. Each fabric keeps its own colour, pattern and texture, and seams between fabrics look properly sewn.`);
+  list.forEach((f,i)=>{
+    const k=FABRIC_KINDS[f.kind]||FABRIC_KINDS.cotton,parts=[];
+    if(multi)parts.push(`Fabric ${letter(i)}${f.name?` (${f.name})`:''}: used for ${i===0?`everything not given to another fabric${f.use?`, including ${f.use}`:''}`:(f.use||'the areas marked for it')}${marked&&i>0&&f.marked?`, marked in ${MARKERS[i].name}`:''}.`);
+    if(f.image){
+      const repeats=Math.max(1,Math.round(size.waist/Math.max(3,f.width||20)));
+      parts.push(`${ref(f.image)} is a photo of ${multi?'this':'the actual'} fabric; the photographed area is ${f.width} cm wide. Copy its colour, print, weave and texture exactly and keep its real scale: the print should repeat about ${repeats} time${repeats===1?'':'s'} around the waist (${size.waist} cm). Follow the grain naturally over seams and folds.`);
+    }else parts.push(`Colour: ${f.colourName||f.colour}.`);
+    parts.push(`It is ${k.label.toLowerCase()}: ${k.drape}.`);
+    out.push(parts.join(' '));
+  });
+  out.push(`Show realistic drape, gravity, folds and fit tension for ${multi?'each fabric':'this fabric'} on this exact body size.`);
+  return out;
 }

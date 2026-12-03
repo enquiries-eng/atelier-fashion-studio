@@ -11,7 +11,8 @@ Turn a flat sketch and a photo of your fabric into a photorealistic fitting on a
 - **Each photo is checked against the sketch.** After a render, the AI compares the photo with the sketch and the checklist, marking each detail present, missing or hidden from that angle, and flagging anything added. If details are missing it redoes the photo once, stressing what was left out, and keeps the better result. The check report is shown on each render.
 - **Real sizes.** Pick Woman or Man, then a size on the tape measure in UK, US or EU sizing (women's UK 6–24 / US 2–20 / EU 34–52; men's chest 34–52 in, XS–3XL). Each size becomes body measurements: bust or chest, waist, hips and height (petite, regular or tall). These are given to the AI so the figure matches the size.
 - **Compare sizes.** Turn on *Compare sizes*, tap up to four sizes, and render them together. Later sizes reuse the first model's face so only the body changes.
-- **Your fabric at true scale.** Photograph a fabric, enter how wide the photographed area is, and choose the fabric type (cotton, linen, silk satin, chiffon, jersey, crepe, wool, denim or velvet). The brief describes the print scale and how that fabric hangs.
+- **Several fabrics, at true scale.** Add up to five fabrics (A to E). Each has a photo or a colour, a fabric type (cotton, linen, silk satin, chiffon, jersey, crepe, wool, denim or velvet), and a note of what it is used for. For a photo, enter how wide the photographed area is so the print keeps its real size. Fabric A is the main fabric.
+- **Mark where each fabric goes.** *Mark fabrics on the sketch* opens a paint tool. Choose a fabric and paint over the darts, panels, trims or facings made from it; unpainted areas are fabric A. The marked sketch is sent with every render and each contrast fabric is checked in every photo.
 - **Same model every time.** Open any render and choose *Use this model* to keep that person for future renders.
 - **Views and settings.** Front, three-quarter, side, back or walking; grey or white studio, street or runway; model age, skin tone and hair.
 - **3D drape check.** A matte mannequin with a live cloth simulation follows the chosen size, height, fabric photo and garment shape. It's a quick check between photos, not the final look.
@@ -19,10 +20,12 @@ Turn a flat sketch and a photo of your fabric into a photorealistic fitting on a
 
 ## Connect an AI service
 
-Photos are made by your own account with one of these providers. Choose **Connect AI**, pick the service and paste your key.
+Photos are made, and sketches read, by your own account with one of these. Choose **Connect AI**, pick the service and paste your key. **Test connection** checks the key and reading model.
 
 - **Google Gemini:** create a key at Google AI Studio (aistudio.google.com → Get API key). Photos use `gemini-nano-banana-2.1`; sketch reading and checks use `gemini-3.8-flash`. Both can be changed in settings.
 - **fal.ai:** create a key in the fal.ai dashboard. Photos use `fal-ai/gemini-25-flash-image/edit`; reading and checks use `openrouter/router/vision` with `google/gemini-3.8-flash` (if a model is retired, the app tries the next one and remembers it).
+
+- **Another service (OpenAI-compatible):** for a provider you already pay for, including regional services. Enter the service name, base address (for example `https://api.example.com/v1`), API key, a photo model and a reading model. Choose how it makes photos: *chat with image output* (OpenRouter style, `/chat/completions` with image output) or *image edits endpoint* (OpenAI style, `/images/edits`). Presets fill in OpenAI and OpenRouter. Under Advanced you can change the header the key is sent in (for example `api-key`). Some services block requests from websites; the Android app sends requests natively and is not affected.
 
 The provider charges you directly, typically a few pence per image depending on the model. The key is stored only on your device. When you render, your sketch, fabric photo, any saved model image and the brief are sent to that provider.
 
@@ -30,6 +33,7 @@ The provider charges you directly, typically a few pence per image depending on 
 
 - Photos come from a generative AI. They show how the design is likely to look on that body, not a measured fit. Results vary between attempts; render again or add notes if a detail is missed.
 - Size charts are typical UK high-street body measurements; individual brands differ by a few centimetres.
+- The 3D view shows fabric A only.
 - The 3D view offers six basic shapes (ball gown, A-line dress, column dress, skirt, T-shirt, trousers), chosen from the words in "What is it?" or the traced sketch outline. Trousers and T-shirts are on the male figure, gowns, dresses and skirts on the female figure. Shaded illustrations, or sketches showing several views, usually cannot be traced; type the garment name instead. It does not model seams or construction.
 - Renders stay in this browser's storage until you delete them. Clearing site data removes them, so download the ones you want to keep.
 

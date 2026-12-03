@@ -101,3 +101,28 @@ test('reading switches reasoning on when a model insists on it',async()=>{
   assert.equal(parseSpec(await readImages({provider:'fal',key:'k',prompt:'p',images:[],fetchImpl:f})).details[0].detail,'scalloped');
   assert.deepEqual(flags,[false,true]);
 });
+import {chatImage,testConnection} from '../src/ai.js';
+test('several fabrics and the marked sketch are described in the brief',()=>{
+  const fabrics=[{name:'Ivory satin',use:'',kind:'satin',width:20,colour:'#eeeeee',colourName:'ivory',image:'data:image/jpeg;base64,FA=='},{name:'Black velvet',use:'bust darts and side panels',kind:'velvet',width:20,colour:'#111111',colourName:'black',image:'',marked:true},{name:'Gold lace',use:'neckline trim',kind:'chiffon',width:15,colour:'#c9a227',colourName:'gold',image:'data:image/jpeg;base64,FC==',marked:false}];
+  const b=buildBrief({...base,fabrics,marked:'data:image/jpeg;base64,MK=='});
+  assert.deepEqual(b.images,['data:image/jpeg;base64,AAAA','data:image/jpeg;base64,MK==','data:image/jpeg;base64,FA==','data:image/jpeg;base64,FC==']);
+  for(const t of ['Image 2 is the same sketch with coloured markings','pink = fabric B (Black velvet)','Unmarked areas are fabric A','uses 3 different fabrics','Fabric A (Ivory satin): used for everything not given to another fabric','Fabric B (Black velvet): used for bust darts and side panels, marked in pink','Colour: black','Fabric C (Gold lace): used for neckline trim.','Image 4 is a photo of this fabric','15 cm wide','velvet:'])assert.ok(b.text.includes(t),t);
+  assert.ok(!b.text.includes('blue = fabric C'),'unmarked fabrics are left out of the legend');
+  const noMarks=buildBrief({...base,fabrics:fabrics.map(f=>({...f,marked:false})),marked:'data:image/jpeg;base64,MK=='});
+  assert.ok(!noMarks.text.includes('coloured markings'));
+});
+test('another OpenAI-compatible service: chat-style and image-edit photos, and reading',async()=>{
+  const custom={name:'Acme AI',baseUrl:'https://api.acme.example/v1/',method:'chat',imageModel:'acme-image',readModel:'acme-vision',authHeader:''};
+  let sent;const chat=async(url,o)=>{sent=[url,o];return reply(200,{choices:[{message:{content:'Here you go',images:[{type:'image_url',image_url:{url:'data:image/png;base64,UE5H'}}]}}]});};
+  assert.equal(await renderPhoto({provider:'custom',key:'sk',custom,prompt:'p',images:['data:image/jpeg;base64,AA=='],fetchImpl:chat}),'data:image/png;base64,UE5H');
+  const body=JSON.parse(sent[1].body);assert.equal(sent[0],'https://api.acme.example/v1/chat/completions');assert.equal(sent[1].headers.Authorization,'Bearer sk');
+  assert.deepEqual(body.modalities,['image','text']);assert.equal(body.messages[0].content[1].image_url.url,'data:image/jpeg;base64,AA==');
+  const edits=async(url,o)=>{sent=[url,o];return reply(200,{data:[{b64_json:'SU1H'}]});};
+  assert.equal(await renderPhoto({provider:'custom',key:'sk',custom:{...custom,method:'images',authHeader:'api-key'},prompt:'p',images:['data:image/jpeg;base64,AA=='],fetchImpl:edits}),'data:image/png;base64,SU1H');
+  assert.equal(sent[0],'https://api.acme.example/v1/images/edits');assert.equal(sent[1].headers['api-key'],'sk');assert.ok(sent[1].body instanceof FormData);assert.equal(sent[1].body.getAll('image[]').length,1);
+  const read=async(url,o)=>{sent=[url,JSON.parse(o.body)];return reply(200,{choices:[{message:{content:'OK'}}]});};
+  assert.equal(await testConnection({provider:'custom',key:'sk',custom},read),'OK');assert.equal(sent[1].model,'acme-vision');
+  await assert.rejects(renderPhoto({provider:'custom',key:'sk',custom:{...custom,imageModel:''},prompt:'p',images:[]}),/photo model/);
+  await assert.rejects(renderPhoto({provider:'custom',key:'sk',custom,prompt:'p',images:[],fetchImpl:async()=>reply(200,{choices:[{message:{content:'I can only write text'}}]})}),/without an image.*only write text/);
+  assert.equal(chatImage({choices:[{message:{images:[{imageUrl:{url:'data:x'}}]}}]}),'data:x');
+});
