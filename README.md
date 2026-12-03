@@ -22,7 +22,7 @@ Turn a flat sketch and a photo of your fabric into a photorealistic fitting on a
 Photos are made by your own account with one of these providers. Choose **Connect AI**, pick the service and paste your key.
 
 - **Google Gemini:** create a key at Google AI Studio (aistudio.google.com → Get API key). Photos use `gemini-nano-banana-2.1`; sketch reading and checks use `gemini-3.8-flash`. Both can be changed in settings.
-- **fal.ai:** create a key in the fal.ai dashboard. Photos use `fal-ai/gemini-25-flash-image/edit`; reading and checks use `openrouter/router/vision` with `google/gemini-2.5-flash`.
+- **fal.ai:** create a key in the fal.ai dashboard. Photos use `fal-ai/gemini-25-flash-image/edit`; reading and checks use `openrouter/router/vision` with `google/gemini-3.8-flash` (if a model is retired, the app tries the next one and remembers it).
 
 The provider charges you directly, typically a few pence per image depending on the model. The key is stored only on your device. When you render, your sketch, fabric photo, any saved model image and the brief are sent to that provider.
 

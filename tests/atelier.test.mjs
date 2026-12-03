@@ -87,5 +87,12 @@ test('sketch reading calls Gemini for JSON and fal.ai vision for text',async()=>
   assert.equal(sent[1].model,'gemini-3.8-flash');assert.deepEqual(sent[1].response_format,{type:'text',mime_type:'application/json',schema:{type:'object'}});
   const f=async(url,o)=>{sent=[url,JSON.parse(o.body)];return reply(200,{output:'{"garment":"g","details":[{"part":"Hem","detail":"scalloped"}]}'});};
   assert.equal(parseSpec(await readImages({provider:'fal',key:'k',prompt:'p',images:['data:image/jpeg;base64,AA=='],fetchImpl:f})).details[0].detail,'scalloped');
-  assert.equal(sent[0],'https://fal.run/openrouter/router/vision');assert.equal(sent[1].model,'google/gemini-2.5-flash');
+  assert.equal(sent[0],'https://fal.run/openrouter/router/vision');assert.equal(sent[1].model,'google/gemini-3.8-flash');
+});
+test('a retired reading model is skipped and the working one remembered',async()=>{
+  const tried=[];let remembered='';
+  const f=async(url,o)=>{const m=JSON.parse(o.body).model;tried.push(m);return m==='google/gemini-2.5-flash'?reply(400,{detail:'google/gemini-2.5-flash is no longer available on OpenRouter: no provider serves this model anymore.'}):reply(200,{output:'{"garment":"g","details":[{"part":"Hem","detail":"scalloped"}]}'});};
+  await readImages({provider:'fal',key:'k',reader:'google/gemini-2.5-flash',prompt:'p',images:[],onReader:m=>remembered=m,fetchImpl:f});
+  assert.deepEqual(tried,['google/gemini-2.5-flash','google/gemini-3.8-flash']);assert.equal(remembered,'google/gemini-3.8-flash');
+  await assert.rejects(readImages({provider:'fal',key:'k',prompt:'p',images:[],fetchImpl:async()=>reply(401,{detail:'bad key'})}),/rejected the API key/);
 });

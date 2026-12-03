@@ -18,6 +18,7 @@ const DEFAULTS={bodyType:'women',size:'w12',height:'regular',system:'UK',age:'30
 const read=(k,f)=>{try{return {...f,...JSON.parse(localStorage.getItem(k)||'{}')};}catch{return {...f};}};
 let state=read(STATE_KEY,DEFAULTS),settings=read(SETTINGS_KEY,{provider:'gemini',key:'',model:'',reader:''});
 let specBusy=false,specError='';
+if(settings.reader==='google/gemini-2.5-flash')settings.reader='';
 const images={sketch:'',fabric:'',modelRef:''};let renders=[],current=null,viewer=null,ViewerClass=null,controller=null,toastTimer,rebuildTimer,mode='photo';
 
 const save=()=>{try{localStorage.setItem(STATE_KEY,JSON.stringify(state));}catch{}};
@@ -128,7 +129,7 @@ async function readSpec(signal){
   if(!images.sketch||!settings.key||specBusy)return;
   specBusy=true;specError='';syncSpec();
   try{
-    const text=await readImages({...settings,prompt:readPrompt(state),images:[images.sketch],schema:SPEC_SCHEMA,signal});
+    const text=await readImages({...settings,onReader:rememberReader,prompt:readPrompt(state),images:[images.sketch],schema:SPEC_SCHEMA,signal});
     state.spec=parseSpec(text);
     if(!state.garmentText||state.garmentAuto){state.garmentText=state.spec.garment||state.garmentText;state.garmentAuto=true;$('#garment-text').value=state.garmentText;matchTemplate(true);}
   }catch(e){if(e.name==='AbortError'){specBusy=false;sync();throw e;}specError=e.message;}
@@ -136,6 +137,7 @@ async function readSpec(signal){
 }
 $('#spec-list').addEventListener('input',e=>{const i=Number(e.target.dataset.i);if(!state.spec||!Number.isInteger(i)||!state.spec.details[i])return;const field=e.target.classList.contains('spec-part')?'part':'detail';state.spec.details[i][field]=e.target.value;$('#spec-list').dataset.key=JSON.stringify(state.spec.details);save();});
 // Blank lines are left out of requests rather than removed while typing.
+function rememberReader(m){settings.reader=m;saveSettings();toast(`Switched the sketch-reading model to ${m}, as the previous one has been retired.`);}
 const activeSpec=()=>state.spec?{...state.spec,details:state.spec.details.filter(d=>d.detail.trim())}:null;
 
 // ---------- Uploads ----------
@@ -188,7 +190,7 @@ async function render(){
         let check=null;
         if(state.checkRenders&&spec?.details?.length){
           busy(true,'Checking the photo against your sketch, detail by detail…');
-          try{check=parseCheck(await readImages({...settings,prompt:checkPrompt(spec,state.view),images:[images.sketch,toJpeg(fitCanvas(await loadImage(image),1024),.85)],schema:CHECK_SCHEMA,signal:controller.signal}),spec);}
+          try{check=parseCheck(await readImages({...settings,onReader:rememberReader,prompt:checkPrompt(spec,state.view),images:[images.sketch,toJpeg(fitCanvas(await loadImage(image),1024),.85)],schema:CHECK_SCHEMA,signal:controller.signal}),spec);}
           catch(e){if(e.name==='AbortError')throw e;check={error:e.message};}
         }
         const score=c=>c&&!c.error?c.missing.length+c.extras.length:99;
