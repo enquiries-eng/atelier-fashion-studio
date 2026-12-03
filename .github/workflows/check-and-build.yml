@@ -4,13 +4,15 @@ on:
     branches: [main]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -25,6 +27,12 @@ jobs:
         run: npm test
       - name: Build web assets
         run: npm run build
+      - name: Publish web app to GitHub Pages
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git subtree split --prefix docs -b pages-publish
+          git push -f origin pages-publish:gh-pages
       - name: Sync Android assets
         run: npx cap sync android
       - name: Build debug APK

@@ -43,7 +43,7 @@ npm run android:sync
 npm run android:open
 ```
 
-GitHub Actions runs the tests and builds a debug APK on each push to `main` (artifact `atelier-android`, kept 30 days). GitHub Pages publishes `main` → `/docs`.
+GitHub Actions runs the tests on each push to `main`, publishes the built `docs/` folder to the `gh-pages` branch (served by GitHub Pages), and builds a debug APK (artifact `atelier-android`, kept 30 days). Commit the rebuilt `docs/` with your changes.
 
 The Android app is a Capacitor wrapper (`com.enquiries.atelier`) using the same interface, the phone camera for sketches and fabrics, native sharing, and native HTTP for AI requests.
 
