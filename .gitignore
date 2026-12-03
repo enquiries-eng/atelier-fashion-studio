@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.openai/
+.DS_Store
+*.log
+android/.gradle/
+android/local.properties
+android/**/build/
+android/**/assets/public/
+android/**/assets/capacitor.config.json
+android/**/assets/capacitor.plugins.json

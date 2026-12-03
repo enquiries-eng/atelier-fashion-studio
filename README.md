@@ -1,0 +1,61 @@
+# Atelier
+
+Turn a flat sketch and a photo of your fabric into a photorealistic fitting on a model, in real UK, US and EU clothing sizes. Runs in the browser with nothing to install, and as an Android app.
+
+**Open the app:** https://enquiries-eng.github.io/atelier-fashion-studio/
+
+## What it does
+
+- **Sketch in, photo out.** Photograph or upload a flat sketch. Atelier writes a detailed brief and an image AI produces a full-length, photorealistic photo of a model wearing that design.
+- **Real sizes.** Pick Woman or Man, then a size on the tape measure in UK, US or EU sizing (women's UK 6–24 / US 2–20 / EU 34–52; men's chest 34–52 in, XS–3XL). Each size becomes body measurements: bust or chest, waist, hips and height (petite, regular or tall). These are given to the AI so the figure matches the size.
+- **Compare sizes.** Turn on *Compare sizes*, tap up to four sizes, and render them together. Later sizes reuse the first model's face so only the body changes.
+- **Your fabric at true scale.** Photograph a fabric, enter how wide the photographed area is, and choose the fabric type (cotton, linen, silk satin, chiffon, jersey, crepe, wool, denim or velvet). The brief describes the print scale and how that fabric hangs.
+- **Same model every time.** Open any render and choose *Use this model* to keep that person for future renders.
+- **Views and settings.** Front, three-quarter, side, back or walking; grey or white studio, street or runway; model age, skin tone and hair.
+- **3D drape check.** A matte mannequin with a live cloth simulation follows the chosen size, height, fabric photo and garment shape. It's a quick check between photos, not the final look.
+- **Renders kept on the device.** A contact sheet of up to 60 renders, with size comparisons grouped. Download or share each one, and read the exact brief that was sent.
+
+## Connect an AI service
+
+Photos are made by your own account with one of these providers. Choose **Connect AI**, pick the service and paste your key.
+
+- **Google Gemini:** create a key at Google AI Studio (aistudio.google.com → Get API key). The default model is `gemini-nano-banana-2.1`. Others can be chosen in settings, including any model name you type in.
+- **fal.ai:** create a key in the fal.ai dashboard. The default endpoint is `fal-ai/gemini-25-flash-image/edit`.
+
+The provider charges you directly, typically a few pence per image depending on the model. The key is stored only on your device. When you render, your sketch, fabric photo, any saved model image and the brief are sent to that provider.
+
+## Limits
+
+- Photos come from a generative AI. They show how the design is likely to look on that body, not a measured fit. Results vary between attempts; render again or add notes if a detail is missed.
+- Size charts are typical UK high-street body measurements; individual brands differ by a few centimetres.
+- The 3D view offers five basic shapes (A-line dress, column dress, skirt, T-shirt, trousers). Trousers and T-shirts are on the male figure, dresses and skirts on the female figure. It does not model seams or construction.
+- Renders stay in this browser's storage until you delete them. Clearing site data removes them, so download the ones you want to keep.
+
+## Build
+
+Node.js 22 or later.
+
+```sh
+npm ci
+npm test
+npm run build      # writes dist/ (Android) and docs/ (GitHub Pages)
+npm run android:sync
+npm run android:open
+```
+
+GitHub Actions runs the tests and builds a debug APK on each push to `main` (artifact `atelier-android`, kept 30 days). GitHub Pages publishes `main` → `/docs`.
+
+The Android app is a Capacitor wrapper (`com.enquiries.atelier`) using the same interface, the phone camera for sketches and fabrics, native sharing, and native HTTP for AI requests.
+
+## Structure
+
+- `src/sizes.js`: UK/US/EU size charts and measurements.
+- `src/brief.js`: the photo brief: body, sketch, fabric scale, drape, pose and setting.
+- `src/ai.js`: Google Gemini and fal.ai requests and error handling.
+- `src/app.js`: the studio interface, renders and settings.
+- `src/engine/`: 3D mannequin, cloth simulation and sketch tracing (adapted from Drape Studio).
+- `tests/`: sizes, briefs, AI responses, cloth stability and sketch tracing.
+
+## Licences
+
+Three.js and Capacitor are MIT licensed. Archivo is under the SIL Open Font License (`public/licenses/Archivo-OFL.txt`). The mannequin mesh derives from MakeHuman CC0 assets (`public/licenses/MakeHuman-CC0.txt`).

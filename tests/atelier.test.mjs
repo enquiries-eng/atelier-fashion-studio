@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {SIZES,findSize,sizeLabel,bodyFor,HEIGHTS} from '../src/sizes.js';
+import {buildBrief} from '../src/brief.js';
+import {renderPhoto,geminiImage} from '../src/ai.js';
+import {Cloth} from '../src/engine/cloth.js';
+
+const base={bodyType:'women',size:'w14',height:'regular',age:'30s',complexion:'olive',hair:'long dark',fabricKind:'satin',view:'front',setting:'studio',garmentText:'A-line midi dress',notes:'',colour:'#334455',colourName:'navy',sketch:'data:image/jpeg;base64,AAAA',fabric:'',fabricWidth:20,modelRef:''};
+
+test('UK, US and EU women\'s sizes line up and grow steadily',()=>{
+  const s=findSize('women','w14');assert.deepEqual([s.uk,s.us,s.eu],['14','10','42']);
+  for(const list of [SIZES.women,SIZES.men])for(let i=1;i<list.length;i++)for(const k of ['bust','waist','hips'])assert.ok(list[i][k]>list[i-1][k]);
+  assert.equal(sizeLabel(findSize('men','m40'),'EU'),'50 (M)');
+});
+test('every size and height gives a valid, stable 3D mannequin body',()=>{
+  for(const type of ['women','men'])for(const size of SIZES[type])for(const h of Object.keys(HEIGHTS[type])){
+    const body=bodyFor(type,size,h),cloth=new Cloth({garment:type==='men'?'tshirt':'aline',...body},24,16);
+    for(let i=0;i<60;i++)cloth.step();assert.ok(cloth.positions.every(Number.isFinite),`${size.key} ${h}`);
+  }
+});
+test('the photo brief states the size, measurements, sketch and fabric scale',()=>{
+  const b=buildBrief({...base,fabric:'data:image/jpeg;base64,BBBB',fabricWidth:25});
+  assert.equal(b.images.length,2);
+  for(const t of ['UK 14 / US 10 / EU 42','bust 98 cm','waist 80 cm','hips 105 cm','168 cm','Image 1 is the designer','Image 2 is a photo of the actual fabric','25 cm wide','about 3 times','silk satin'])assert.ok(b.text.includes(t),t);
+  const locked=buildBrief({...base,modelRef:'data:image/jpeg;base64,CCCC'});
+  assert.ok(locked.text.startsWith('Create')&&locked.text.includes('Image 1 shows the model')&&locked.text.includes('Image 2 is the designer'));
+  assert.ok(buildBrief({...base,bodyType:'men',size:'m42'}).text.includes('chest 107 cm'));
+});
+const reply=(status,body)=>({ok:status<300,status,json:async()=>body,blob:async()=>new Blob(['x'],{type:'image/jpeg'})});
+test('Gemini renders are read from the Interactions API and the older format',async()=>{
+  const calls=[];const ok=async(url,opts)=>{calls.push([url,JSON.parse(opts.body)]);return reply(200,{output_image:{data:'QUJD',mime_type:'image/jpeg'}});};
+  assert.equal(await renderPhoto({provider:'gemini',key:'k',prompt:'p',images:['data:image/png;base64,Zm9v'],fetchImpl:ok}),'data:image/jpeg;base64,QUJD');
+  assert.match(calls[0][0],/\/interactions$/);assert.deepEqual(calls[0][1].input[1],{type:'image',mime_type:'image/png',data:'Zm9v'});
+  let n=0;const legacy=async()=>++n===1?reply(404,{error:{message:'not found'}}):reply(200,{candidates:[{content:{parts:[{inlineData:{mimeType:'image/png',data:'WFla'}}]}}]});
+  assert.equal(await renderPhoto({provider:'gemini',key:'k',prompt:'p',images:[],fetchImpl:legacy}),'data:image/png;base64,WFla');
+  assert.equal(geminiImage({steps:[{type:'model_output',content:[{type:'text',text:'hi'},{type:'image',data:'Rk9P'}]}]}),'data:image/jpeg;base64,Rk9P');
+});
+test('clear messages for a bad key, limits and refusals',async()=>{
+  await assert.rejects(renderPhoto({provider:'gemini',key:'',prompt:'p',images:[]}),/Add your API key/);
+  await assert.rejects(renderPhoto({provider:'gemini',key:'k',prompt:'p',images:[],fetchImpl:async()=>reply(403,{error:{message:'API key not valid'}})}),/rejected the API key/);
+  await assert.rejects(renderPhoto({provider:'fal',key:'k',prompt:'p',images:[],fetchImpl:async()=>reply(429,{})}),/usage limit/);
+  await assert.rejects(renderPhoto({provider:'gemini',key:'k',prompt:'p',images:[],fetchImpl:async()=>reply(200,{output_text:'I cannot do that'})}),/No image came back.*I cannot do that/);
+  await assert.rejects(renderPhoto({provider:'fal',key:'k',prompt:'p',images:[],fetchImpl:async()=>{throw new TypeError('Failed to fetch');}}),/Couldn't reach fal.ai/);
+});
+test('fal.ai sends the key, references and returns the image',async()=>{
+  let sent;const f=async(url,opts)=>{sent=[url,opts];return reply(200,{images:[{url:'data:image/jpeg;base64,T0s='}]});};
+  assert.equal(await renderPhoto({provider:'fal',key:'abc',prompt:'p',images:['data:image/jpeg;base64,AA=='],fetchImpl:f}),'data:image/jpeg;base64,T0s=');
+  assert.equal(sent[0],'https://fal.run/fal-ai/gemini-25-flash-image/edit');assert.equal(sent[1].headers.Authorization,'Key abc');
+  assert.deepEqual(JSON.parse(sent[1].body).image_urls,['data:image/jpeg;base64,AA==']);
+});

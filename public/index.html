@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#e8e8e6">
+  <meta name="description" content="Turn a flat sketch and a photo of your fabric into a photorealistic fitting on a model in real UK, US and EU sizes.">
+  <title>Atelier · Sketch to fitting</title>
+  <link rel="icon" type="image/svg+xml" href="./icon.svg"><link rel="apple-touch-icon" href="./icon-192.png">
+  <link rel="manifest" href="./manifest.webmanifest"><link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <a class="skip" href="#stage">Skip to the fitting</a>
+  <header class="top">
+    <a class="wordmark" href="./" aria-label="Atelier home">Atelier</a>
+    <nav class="top-actions" aria-label="App">
+      <a class="top-link" href="#renders">Renders <span id="render-count">0</span></a>
+      <button class="top-link" id="open-settings"><span class="status-dot" id="key-dot" aria-hidden="true"></span><span id="settings-label">Connect AI</span></button>
+    </nav>
+  </header>
+
+  <main class="studio">
+    <section class="col design" aria-labelledby="design-h">
+      <h2 id="design-h">Garment</h2>
+      <div class="drop" id="sketch-drop">
+        <img id="sketch-img" alt="Your sketch" hidden>
+        <div class="drop-empty" id="sketch-empty"><svg viewBox="0 0 48 60" aria-hidden="true"><path d="M17 4h14l-2 15 10 37H9l10-37Z"/><path d="M19 19h10" /></svg><p>Add a flat sketch: the garment on its own, front view, on plain paper.</p></div>
+      </div>
+      <div class="pair"><button class="btn" id="sketch-camera">Take photo</button><button class="btn" id="sketch-pick">Choose file</button></div>
+      <button class="link-btn" id="sketch-remove" hidden>Remove sketch</button>
+
+      <label class="field" for="garment-text"><span>What is it?</span><input id="garment-text" maxlength="120" placeholder="e.g. A-line midi dress with cap sleeves"></label>
+      <label class="field" for="notes"><span>Details the sketch can't show</span><textarea id="notes" rows="4" maxlength="600" placeholder="Concealed side zip, French seams, lined bodice, 4 cm turned hem…"></textarea></label>
+      <label class="field" for="template"><span>3D shape</span><select id="template"></select></label>
+      <p class="hint" id="template-hint">The 3D preview uses the nearest of five basic shapes. The photo follows your sketch.</p>
+    </section>
+
+    <section class="stage" id="stage" aria-label="Fitting">
+      <div class="stage-bar">
+        <div class="seg" role="group" aria-label="Preview"><button data-mode="photo" aria-pressed="true">Photo</button><button data-mode="3d" aria-pressed="false">3D drape</button></div>
+        <div class="seg views" role="group" aria-label="View" id="views"></div>
+      </div>
+      <div class="frame">
+        <div class="photo-pane" id="photo-pane">
+          <img id="photo" alt="" hidden>
+          <div class="frame-empty" id="photo-empty">
+            <p class="frame-title">Your fitting appears here.</p>
+            <p>Add a sketch, choose the fabric and size, then render. Each render is a new photograph from your AI account.</p>
+          </div>
+          <div class="busy" id="busy" hidden><span class="spinner" aria-hidden="true"></span><p id="busy-text">Rendering…</p><button class="btn ghost" id="cancel">Cancel</button></div>
+        </div>
+        <div class="three-pane" id="three-pane" hidden><div id="viewer" class="viewer"></div><p class="three-note" id="three-status" role="status"></p></div>
+      </div>
+      <div class="stage-actions">
+        <button class="btn primary" id="render">Render photo</button>
+        <p class="hint" id="render-hint"></p>
+      </div>
+    </section>
+
+    <section class="col fabric" aria-labelledby="fabric-h">
+      <h2 id="fabric-h">Fabric</h2>
+      <div class="drop swatch" id="fabric-drop">
+        <img id="fabric-img" alt="Your fabric" hidden>
+        <div class="drop-empty" id="fabric-empty"><p>Photograph the fabric flat, straight on, in daylight. Leave it out to use a plain colour.</p></div>
+      </div>
+      <div class="pair"><button class="btn" id="fabric-camera">Take photo</button><button class="btn" id="fabric-pick">Choose file</button></div>
+      <div id="fabric-scale" hidden>
+        <label class="field" for="fabric-width"><span>Width of fabric in the photo</span>
+          <span class="unit-input"><input id="fabric-width" type="number" inputmode="numeric" min="3" max="150" value="20"><span>cm</span></span></label>
+        <p class="hint">Measure across the photographed area, or lay a ruler in the shot. This sets the size of the print on the garment.</p>
+        <button class="link-btn" id="fabric-remove">Remove fabric photo</button>
+      </div>
+      <label class="field" for="fabric-kind"><span>Fabric type</span><select id="fabric-kind"></select></label>
+      <p class="hint" id="fabric-drape"></p>
+      <div class="colour-row" id="colour-row"><label class="field" for="colour"><span>Colour</span><input id="colour" type="color" value="#2f3d5c"></label><label class="field grow" for="colour-name"><span>Colour name</span><input id="colour-name" maxlength="40" value="ink navy"></label></div>
+    </section>
+
+    <section class="fitting" aria-labelledby="fit-h">
+      <h2 id="fit-h" class="visually-hidden">Model and size</h2>
+      <div class="fit-row">
+        <div class="fit-group"><span class="fit-label">Model</span><div class="seg" role="group" aria-label="Model"><button data-body="women" aria-pressed="true">Woman</button><button data-body="men" aria-pressed="false">Man</button></div></div>
+        <div class="fit-group"><span class="fit-label">Height</span><div class="seg" role="group" aria-label="Height" id="heights"></div></div>
+        <label class="fit-group" for="age"><span class="fit-label">Age</span><select id="age"></select></label>
+        <label class="fit-group" for="complexion"><span class="fit-label">Skin</span><select id="complexion"></select></label>
+        <label class="fit-group" for="hair"><span class="fit-label">Hair</span><select id="hair"></select></label>
+        <label class="fit-group" for="setting"><span class="fit-label">Setting</span><select id="setting"></select></label>
+        <div class="fit-group model-lock" id="model-lock" hidden><img id="model-ref" alt="Saved model"><span>Same model each time</span><button class="link-btn" id="model-clear">Change</button></div>
+      </div>
+      <div class="tape-head">
+        <div class="seg small" role="group" aria-label="Size system" id="systems"></div>
+        <label class="compare-toggle" for="compare"><input type="checkbox" id="compare"> Compare sizes</label>
+        <p class="measures" id="measures" aria-live="polite"></p>
+      </div>
+      <div class="tape" id="tape" role="group" aria-label="Clothing size"></div>
+      <p class="hint tape-note">Sizes use typical UK high-street body measurements. Brands vary by a few centimetres.</p>
+    </section>
+
+    <section class="sheet" id="renders" aria-labelledby="renders-h">
+      <div class="sheet-head"><h2 id="renders-h">Renders</h2><p class="hint">Saved on this device.</p></div>
+      <div class="sheet-grid" id="sheet"></div>
+    </section>
+  </main>
+
+  <input type="file" id="sketch-camera-input" accept="image/*" capture="environment" hidden><input type="file" id="sketch-file-input" accept="image/*" hidden>
+  <input type="file" id="fabric-camera-input" accept="image/*" capture="environment" hidden><input type="file" id="fabric-file-input" accept="image/*" hidden>
+  <dialog id="dialog"></dialog><div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <noscript><p class="noscript">Atelier needs JavaScript.</p></noscript>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
