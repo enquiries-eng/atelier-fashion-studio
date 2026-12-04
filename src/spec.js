@@ -1,7 +1,7 @@
 // Reading a sketch into a checklist of design details, and checking a render
 // against that checklist. The AI does the looking; these helpers shape the
 // requests and validate what comes back.
-import {VIEW_LABELS} from './brief.js';
+import {VIEW_LABELS,SKETCH_VIEWS} from './brief.js';
 
 export const PARTS=['Silhouette','Neckline','Bodice','Waist','Skirt','Sleeves','Back','Trim','Embellishment','Ruffles and layers','Closures','Hem','Colour and finish','Other'];
 
@@ -16,9 +16,10 @@ export const CHECK_SCHEMA={type:'object',properties:{
   extras:{type:'array',items:{type:'string'}}
 },required:['items']};
 
-export function readPrompt({garmentText='',notes=''}={}){
+export function readPrompt({garmentText='',notes=''}={},views=['front']){
   return [
-    `You are a senior fashion technical designer. Study the attached design sketch very closely and write a checklist of every design detail that is drawn, so a photographer and seamstress could reproduce it exactly.`,
+    `You are a senior fashion technical designer. Study the attached design sketch${views.length>1?'es':''} very closely and write a checklist of every design detail that is drawn, so a photographer and seamstress could reproduce it exactly.`,
+    views.length>1?`The ${views.length} images are sketches of the same garment: ${views.map((v,i)=>`image ${i+1} is the ${SKETCH_VIEWS[v]||v}`).join(', ')}. Combine them into one checklist, and say which view shows each detail when it is only visible from one side (for example back closures).`:'',
     `Give one item per distinct detail, using these parts where they apply: ${PARTS.join(', ')}.`,
     `Be specific and visual: shape, position on the body (wearer's left/right, front/back), where it starts and ends, size relative to the body, number of tiers, rows or pieces, direction of folds or pleats, density of beading, what the trim follows, bows, seams, slits, train length, and how the skirt holds its volume.`,
     `If the sketch shows the same garment from several angles, combine what each view reveals and say which view shows it. If it shows different designs, describe the most prominent one only and say so in the summary.`,
@@ -45,9 +46,10 @@ export function parseSpec(text){
   return {garment:clean(j.garment,80),summary:clean(j.summary,300),details};
 }
 
-export function checkPrompt(spec,view){
+export function checkPrompt(spec,view,views=['front']){
+  const n=views.length;
   return [
-    `Image 1 is a designer's sketch. Image 2 is a photograph that should show the same design on a model, seen from the ${VIEW_LABELS[view]?.toLowerCase()||'front'}.`,
+    n>1?`Images 1 to ${n} are the designer's sketches of one garment (${views.map((v,i)=>`${i+1}: ${SKETCH_VIEWS[v]||v}`).join(', ')}). Image ${n+1} is a photograph that should show that design on a model, seen from the ${VIEW_LABELS[view]?.toLowerCase()||'front'}.`:`Image 1 is a designer's sketch. Image 2 is a photograph that should show the same design on a model, seen from the ${VIEW_LABELS[view]?.toLowerCase()||'front'}.`,
     `Check the photograph against each required detail below. For each, answer "present" if it is clearly reproduced, "missing" if it is absent, wrong or clearly different, or "hidden" if that part cannot be seen from this camera angle. Be strict about shape, position and placement; minor differences in fabric texture are fine.`,
     ...spec.details.map((d,i)=>`${i+1}. ${d.part}: ${d.detail}`),
     `Also list any obvious design features in the photograph that are not in the sketch (for example added sleeves, straps or a different neckline) as "extras".`,

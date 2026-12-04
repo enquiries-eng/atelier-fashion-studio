@@ -22,6 +22,10 @@ export const VIEWS={
   back:'standing with their back to the camera, head turned very slightly, so the back of the garment is fully visible',
   walking:'walking towards the camera mid-stride, natural movement in the fabric'
 };
+// Sketch slots: the angles a designer may draw.
+export const SKETCH_VIEWS={front:'front view',back:'back view',threequarter:'three-quarter view',side:'side view'};
+export const SKETCH_LABELS={front:'Front',back:'Back',threequarter:'Three-quarter',side:'Side'};
+export const sketchFor=view=>view==='walking'?'front':view;
 export const VIEW_LABELS={front:'Front',threequarter:'Three-quarter',side:'Side',back:'Back',walking:'Walking'};
 export const SETTINGS={
   studio:'a seamless mid-grey photographic studio backdrop with soft, even fashion lighting',
@@ -52,11 +56,21 @@ export function buildBrief(s){
     ?`Body: a man who wears ${sizeSummary(size,'men')} — chest ${size.bust} cm, waist ${size.waist} cm, hips ${size.hips} cm, height ${height.cm} cm.`
     :`Body: a woman who wears ${sizeSummary(size,'women')} — bust ${size.bust} cm, waist ${size.waist} cm, hips ${size.hips} cm, height ${height.cm} cm.`);
   lines.push(`Show these proportions accurately and naturally; do not slim, idealise or exaggerate the figure.`);
-  if(s.sketch)lines.push(`${ref(s.sketch)} is the designer's flat sketch of the garment. Reproduce its design exactly: silhouette, length, neckline, sleeves, closures, seams, pockets and every drawn detail, fitted to this body. Do not add details that are not in the sketch and do not copy the paper or pencil lines.`);
-  if(s.marked&&fabrics.some((f,i)=>i>0&&f.marked)){
-    markedRef=ref(s.marked);
-    const legend=fabrics.map((f,i)=>i>0&&f.marked?`${MARKERS[i].name} = fabric ${letter(i)}${f.name?` (${f.name})`:''}`:'').filter(Boolean).join(', ');
-    lines.push(`${markedRef} is the same sketch with coloured markings showing where the fabrics change: ${legend}. Unmarked areas are fabric A. Follow these placements exactly, including small areas such as darts, panels, piping or facings. The markings themselves must not appear in the photo.`);
+  // One or more sketches of the same garment, each from a known angle.
+  const sketches=s.sketches?.length?s.sketches:s.sketch?[{view:'front',image:s.sketch}]:[];
+  const marks=s.markedSketches?.length?s.markedSketches:s.marked?[{view:sketches[0]?.view||'front',image:s.marked,used:fabrics.map((f,i)=>i>0&&f.marked?i:0).filter(Boolean)}]:[];
+  const copyRule=`Reproduce the design exactly: silhouette, length, neckline, sleeves, closures, seams, pockets and every drawn detail, fitted to this body. Do not add details that are not in the sketch${sketches.length>1?'es':''} and do not copy the paper or pencil lines.`;
+  if(sketches.length===1)lines.push(`${ref(sketches[0].image)} is the designer's flat sketch of the garment${sketches[0].view==='front'?'':`, seen from the ${SKETCH_VIEWS[sketches[0].view]}`}. ${copyRule}`);
+  else if(sketches.length>1){
+    const refs=sketches.map(x=>`${ref(x.image)} shows the ${SKETCH_VIEWS[x.view]}`);
+    const match=sketches.find(x=>x.view===sketchFor(s.view))||sketches[0];
+    lines.push(`The designer has drawn the same garment from ${sketches.length} angles: ${refs.join('; ')}. Together they are one design. ${copyRule} This photo is from the ${VIEW_LABELS[s.view]?.toLowerCase()||'front'}, so follow the ${SKETCH_VIEWS[match.view]} sketch most closely, and use the other sketches for details that wrap round or show at the edges.`);
+  }
+  for(const m of marks){
+    const used=(m.used||[]).filter(i=>i>0&&fabrics[i]);if(!used.length)continue;
+    markedRef=ref(m.image);
+    const legend=used.map(i=>`${MARKERS[i].name} = fabric ${letter(i)}${fabrics[i].name?` (${fabrics[i].name})`:''}`).join(', ');
+    lines.push(`${markedRef} is the ${sketches.length>1?`${SKETCH_VIEWS[m.view]} `:'same '}sketch with coloured markings showing where the fabrics change: ${legend}. Unmarked areas are fabric A. Follow these placements exactly, including small areas such as darts, panels, piping or facings. The markings themselves must not appear in the photo.`);
   }
   lines.push(`Garment: ${s.garmentText||s.spec?.garment||'the garment in the sketch'}.${s.notes?` Designer's notes: ${s.notes}.`:''}`);
   if(s.spec?.details?.length){

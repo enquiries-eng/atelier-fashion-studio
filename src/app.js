@@ -2,7 +2,7 @@ import {Capacitor} from '@capacitor/core';
 import {Share} from '@capacitor/share';
 import {Filesystem,Directory} from '@capacitor/filesystem';
 import {SIZES,SYSTEMS,HEIGHTS,findSize,sizeLabel,sizeSummary,bodyFor} from './sizes.js';
-import {buildBrief,FABRIC_KINDS,VIEW_LABELS,SETTING_LABELS,COMPLEXIONS,AGES,HAIR,MARKERS,MAX_FABRICS,letter} from './brief.js';
+import {buildBrief,FABRIC_KINDS,SKETCH_LABELS,SKETCH_VIEWS,sketchFor,VIEW_LABELS,SETTING_LABELS,COMPLEXIONS,AGES,HAIR,MARKERS,MAX_FABRICS,letter} from './brief.js';
 import {PROVIDERS,CUSTOM_PRESETS,renderPhoto,readImages,testConnection} from './ai.js';
 import {readPrompt,parseSpec,checkPrompt,parseCheck,SPEC_SCHEMA,CHECK_SCHEMA} from './spec.js';
 import {getItem,setItem,loadImage,squareCanvas,fitCanvas,averageColour} from './media.js';
@@ -24,7 +24,14 @@ state.fabrics=state.fabrics.slice(0,MAX_FABRICS).map(f=>({id:String(f.id||newId(
 if(!settings.keys)settings.keys={[settings.provider]:settings.key||''};
 settings.custom={...CUSTOM_PRESETS.other,...(settings.custom||{})};
 if(settings.reader==='google/gemini-2.5-flash')settings.reader='';
-const images={sketch:'',modelRef:'',marks:''},fabricPhotos={};let pendingFabric='';let renders=[],current=null,viewer=null,ViewerClass=null,controller=null,toastTimer,rebuildTimer,mode='photo';
+const images={modelRef:''},fabricPhotos={};
+// Up to four sketches of the garment, one per angle, each with its own fabric markings.
+const SLOTS=Object.keys(SKETCH_VIEWS),sketches={},sketchMarks={};
+const skKey=(slot,kind)=>slot==='front'?kind:`${kind}:${slot}`;
+const mainSketch=()=>sketches.front||SLOTS.map(s=>sketches[s]).find(Boolean)||'';
+const sketchList=()=>SLOTS.filter(s=>sketches[s]).map(view=>({view,image:sketches[view]}));
+Object.defineProperty(images,'sketch',{get:mainSketch});
+if(!SLOTS.includes(state.sketchSlot))state.sketchSlot='front';if(!state.markUsed||typeof state.markUsed!=='object')state.markUsed={front:state.fabrics?.map((f,i)=>f.marked?i:0).filter(Boolean)||[]};let pendingFabric='';let renders=[],current=null,viewer=null,ViewerClass=null,controller=null,toastTimer,rebuildTimer,mode='photo';
 
 const save=()=>{try{localStorage.setItem(STATE_KEY,JSON.stringify(state));}catch{}};
 const saveSettings=()=>{try{localStorage.setItem(SETTINGS_KEY,JSON.stringify(settings));}catch{toast('Settings could not be saved on this device.');}};
@@ -70,12 +77,13 @@ function sync(){
   const s=findSize(body,state.size),h=HEIGHTS[body][state.height];
   $('#measures').innerHTML=`<span><b>${esc(sizeSummary(s,body))}</b></span><span>${body==='men'?'Chest':'Bust'} ${s.bust} cm</span><span>Waist ${s.waist} cm</span><span>Hips ${s.hips} cm</span><span>Height ${h.cm} cm</span>`;
   // Images
-  for(const [k,img,empty,drop] of [['sketch','#sketch-img','#sketch-empty','#sketch-drop']]){
-    $(img).hidden=!images[k];$(empty).hidden=!!images[k];$(drop).classList.toggle('has',!!images[k]);if(images[k])$(img).src=images[k];
-  }
-  $('#sketch-remove').hidden=!images.sketch;
-  $('#marks-img').hidden=!(images.sketch&&images.marks);if(images.marks)$('#marks-img').src=images.marks;
-  $('#mark-open').hidden=!images.sketch||state.fabrics.length<2;$('#mark-open').textContent=images.marks?'Edit fabric markings':'Mark fabrics on the sketch';
+  const slot=state.sketchSlot,cur=sketches[slot]||'',label=SKETCH_LABELS[slot].toLowerCase();
+  $('#sketch-slots').innerHTML=SLOTS.map(s=>`<button data-slot="${s}" aria-pressed="${s===slot}" class="${sketches[s]?'has':''}" aria-label="${SKETCH_LABELS[s]} sketch${sketches[s]?' (added)':''}">${s==='threequarter'?'3/4':SKETCH_LABELS[s]}</button>`).join('');
+  $('#sketch-img').hidden=!cur;$('#sketch-empty').hidden=!!cur;$('#sketch-drop').classList.toggle('has',!!cur);if(cur)$('#sketch-img').src=cur;
+  $('#sketch-empty-text').textContent=slot==='front'?'Add a flat sketch: the garment on its own, front view, on plain paper.':`Optional: add a ${label} sketch if you have one. The AI uses every view you add.`;
+  $('#sketch-remove').hidden=!cur;$('#sketch-remove').textContent=`Remove ${label} sketch`;
+  $('#marks-img').hidden=!(cur&&sketchMarks[slot]);if(cur&&sketchMarks[slot])$('#marks-img').src=sketchMarks[slot];
+  $('#mark-open').hidden=!cur||state.fabrics.length<2;$('#mark-open').textContent=sketchMarks[slot]?`Edit fabric markings (${label})`:`Mark fabrics on the ${label} sketch`;
   $('#fabric-add').hidden=state.fabrics.length>=MAX_FABRICS;renderFabrics();
   $('#model-lock').hidden=!images.modelRef;if(images.modelRef)$('#model-ref').src=images.modelRef;
   const compat=GARMENTS[state.template].bodyType===body;
@@ -135,7 +143,7 @@ async function readSpec(signal){
   if(!images.sketch||!settings.key||specBusy)return;
   specBusy=true;specError='';syncSpec();
   try{
-    const text=await readImages({...settings,onReader:rememberReader,prompt:readPrompt(state),images:[images.sketch],schema:SPEC_SCHEMA,signal});
+    const text=await readImages({...settings,onReader:rememberReader,prompt:readPrompt(state,sketchList().map(x=>x.view)),images:sketchList().map(x=>x.image),schema:SPEC_SCHEMA,signal});
     state.spec=parseSpec(text);
     if(!state.garmentText||state.garmentAuto){state.garmentText=state.spec.garment||state.garmentText;state.garmentAuto=true;$('#garment-text').value=state.garmentText;matchTemplate(true);}
   }catch(e){if(e.name==='AbortError'){specBusy=false;sync();throw e;}specError=e.message;}
@@ -154,7 +162,10 @@ const activeSpec=()=>state.spec?{...state.spec,details:state.spec.details.filter
 // ---------- Uploads ----------
 async function addSketch(file){
   let img;try{img=await loadImage(file);}catch(e){toast(e.message);return;}
-  images.sketch=toJpeg(fitCanvas(img,1024));setItem('sketch',images.sketch);state.spec=null;specError='';if(images.marks){images.marks='';setItem('marks','');state.fabrics.forEach(f=>f.marked=false);}
+  const slot=state.sketchSlot,traceIt=slot==='front'||!sketches.front;
+  sketches[slot]=toJpeg(fitCanvas(img,1024));setItem(skKey(slot,'sketch'),sketches[slot]);state.spec=null;specError='';
+  if(sketchMarks[slot]){sketchMarks[slot]='';setItem(skKey(slot,'marks'),'');state.markUsed[slot]=[];refreshMarked();}
+  if(!traceIt){toast(`${SKETCH_LABELS[slot]} sketch added. The AI will read all your sketches together.`);sync();readSpec();return;}
   try{
     const small=fitCanvas(img,320),shape=describeShape(traceSketch(small.getContext('2d').getImageData(0,0,small.width,small.height)));
     const garment=templateFromText(state.garmentText)||classifyShape(shape),fit=fitSketch(shape,engineDesign(),garment);
@@ -231,12 +242,12 @@ async function render(){
       for(;;){
         attempts++;
         busy(true,`Rendering ${sizeName(key)}${sizes.length>1?` (${i+1} of ${sizes.length})`:''}${attempts>1?', second attempt to include missing details':''}… this usually takes 10–60 seconds.`);
-        const spec=activeSpec();brief=buildBrief({...state,spec,size:key,sketch:images.sketch,fabrics:briefFabrics(),marked:images.marks?await markedSketch():'',modelRef:ref,fixes});
+        const spec=activeSpec();brief=buildBrief({...state,spec,size:key,sketches:sketchList(),fabrics:briefFabrics(),markedSketches:await markedSketches(),modelRef:ref,fixes});
         const image=await shrink(await renderPhoto({...settings,prompt:brief.text,images:brief.images,signal:controller.signal}));
         let check=null;
         if(state.checkRenders&&checkSpec(spec).details.length){
           busy(true,'Checking the photo against your sketch, detail by detail…');
-          try{check=parseCheck(await readImages({...settings,onReader:rememberReader,prompt:checkPrompt(checkSpec(spec),state.view),images:[images.sketch,toJpeg(fitCanvas(await loadImage(image),1024),.85)],schema:CHECK_SCHEMA,signal:controller.signal}),checkSpec(spec));}
+          try{check=parseCheck(await readImages({...settings,onReader:rememberReader,prompt:checkPrompt(checkSpec(spec),state.view,sketchList().map(x=>x.view)),images:[...sketchList().map(x=>x.image),toJpeg(fitCanvas(await loadImage(image),1024),.85)],schema:CHECK_SCHEMA,signal:controller.signal}),checkSpec(spec));}
           catch(e){if(e.name==='AbortError')throw e;check={error:e.message};}
         }
         const score=c=>c&&!c.error?c.missing.length+c.extras.length:99;
@@ -339,16 +350,20 @@ function openSettings(draft){
 
 // ---------- Marking fabrics on the sketch ----------
 let markerPen=1;
-async function markedSketch(){
-  const sk=await loadImage(images.sketch),mk=await loadImage(images.marks),c=document.createElement('canvas');
+function refreshMarked(){state.fabrics.forEach((f,i)=>f.marked=SLOTS.some(s=>sketchMarks[s]&&(state.markUsed[s]||[]).includes(i)));}
+async function markedSketches(){return Promise.all(SLOTS.filter(s=>sketches[s]&&sketchMarks[s]).map(async view=>({view,image:await markedSketch(view),used:state.markUsed[view]||[]})));}
+function clearAllMarks(){for(const s of SLOTS){if(sketchMarks[s]){sketchMarks[s]='';setItem(skKey(s,'marks'),'');}}state.markUsed={};refreshMarked();}
+async function markedSketch(slot){
+  const sk=await loadImage(sketches[slot]),mk=await loadImage(sketchMarks[slot]),c=document.createElement('canvas');
   c.width=sk.naturalWidth;c.height=sk.naturalHeight;const x=c.getContext('2d');x.drawImage(sk,0,0);x.globalAlpha=.6;x.drawImage(mk,0,0,c.width,c.height);
   return toJpeg(c,.88);
 }
 async function openMarker(){
-  if(!images.sketch||state.fabrics.length<2)return;
+  const slot=state.sketchSlot;
+  if(!sketches[slot]||state.fabrics.length<2)return;
   if(markerPen<1||markerPen>=state.fabrics.length)markerPen=1;
-  const sk=await loadImage(images.sketch);
-  dialog('Mark where each fabric goes',`<div class="marker"><div class="marker-stage"><canvas id="mk-base"></canvas><canvas id="mk-paint" class="paint" aria-label="Sketch for painting fabric areas"></canvas></div>
+  const sk=await loadImage(sketches[slot]);
+  dialog(`Mark where each fabric goes: ${SKETCH_LABELS[slot].toLowerCase()} sketch`,`<div class="marker"><div class="marker-stage"><canvas id="mk-base"></canvas><canvas id="mk-paint" class="paint" aria-label="Sketch for painting fabric areas"></canvas></div>
     <div class="marker-tools"><p class="hint" style="margin:0">Choose a fabric, then paint over the parts made from it: darts, panels, trims, facings. Anything left unpainted is fabric A${state.fabrics[0].name?` (${esc(state.fabrics[0].name)})`:''}.</p>
     ${state.fabrics.slice(1).map((f,i)=>`<button type="button" class="pen" data-pen="${i+1}" aria-pressed="${i+1===markerPen}" style="--m:${MARKERS[i+1].hex}"><i></i>Fabric ${letter(i+1)}${f.name?`: ${esc(f.name)}`:''}</button>`).join('')}
     <button type="button" class="pen" data-pen="0" aria-pressed="false" style="--m:repeating-linear-gradient(45deg,#ccc 0 3px,#fff 3px 6px)"><i></i>Eraser</button>
@@ -357,7 +372,7 @@ async function openMarker(){
     <div class="dlg-actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="mk-save">Save markings</button></div>`,{wide:true});
   const base=$('#mk-base'),paint=$('#mk-paint'),ctx=paint.getContext('2d');
   base.width=paint.width=sk.naturalWidth;base.height=paint.height=sk.naturalHeight;base.getContext('2d').drawImage(sk,0,0);
-  if(images.marks)ctx.drawImage(await loadImage(images.marks),0,0,paint.width,paint.height);
+  if(sketchMarks[slot])ctx.drawImage(await loadImage(sketchMarks[slot]),0,0,paint.width,paint.height);
   const history=[];let drawing=false,last=null;
   const pos=e=>{const r=paint.getBoundingClientRect();return [(e.clientX-r.left)*paint.width/r.width,(e.clientY-r.top)*paint.height/r.height];};
   const stroke=(a,b)=>{const scale=paint.width/paint.getBoundingClientRect().width;ctx.lineCap=ctx.lineJoin='round';ctx.lineWidth=Number($('#mk-size').value)*scale;ctx.globalCompositeOperation=markerPen?'source-over':'destination-out';ctx.strokeStyle=markerPen?MARKERS[markerPen].hex:'#000';ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke();};
@@ -371,8 +386,8 @@ async function openMarker(){
     // Work out which fabrics were actually painted, from the pixel colours.
     const data=ctx.getImageData(0,0,paint.width,paint.height).data,used=new Set(),rgb=MARKERS.map(m=>[1,3,5].map(i=>parseInt(m.hex.slice(i,i+2),16)));
     for(let i=0;i<data.length;i+=4*5){if(data[i+3]<160)continue;let best=1,dist=1e9;for(let k=1;k<state.fabrics.length;k++){const dd=(data[i]-rgb[k][0])**2+(data[i+1]-rgb[k][1])**2+(data[i+2]-rgb[k][2])**2;if(dd<dist){dist=dd;best=k;}}used.add(best);}
-    state.fabrics.forEach((f,i)=>f.marked=used.has(i));
-    images.marks=used.size?paint.toDataURL('image/png'):'';await setItem('marks',images.marks);$('#dialog').close();sync();
+    state.markUsed[slot]=[...used];
+    sketchMarks[slot]=used.size?paint.toDataURL('image/png'):'';await setItem(skKey(slot,'marks'),sketchMarks[slot]);refreshMarked();$('#dialog').close();sync();
     toast(used.size?`Markings saved for fabric ${[...used].sort().map(letter).join(', ')}. They are sent with every render.`:'No markings saved.');
   };
 }
@@ -394,8 +409,9 @@ document.addEventListener('click',async e=>{
   if(d.specRemove!==undefined&&state.spec){state.spec.details.splice(Number(d.specRemove),1);$('#spec-list').dataset.key='';sync();return;}
   if(d.fabCamera||d.fabPick){pendingFabric=d.fabCamera||d.fabPick;$(d.fabCamera?'#fabric-camera-input':'#fabric-file-input').click();return;}
   if(d.fabClear){delete fabricPhotos[d.fabClear];setItem('fabric:'+d.fabClear,'');sync();if(d.fabClear===state.fabrics[0].id)applyFabricTo3D();return;}
-  if(d.fabRemove){const i=state.fabrics.findIndex(f=>f.id===d.fabRemove);if(i>0){state.fabrics.splice(i,1);delete fabricPhotos[d.fabRemove];setItem('fabric:'+d.fabRemove,'');if(images.marks){images.marks='';setItem('marks','');state.fabrics.forEach(f=>f.marked=false);toast('Fabric removed. Fabric letters have moved, so the markings were cleared; mark the sketch again.');}sync();}return;}
+  if(d.fabRemove){const i=state.fabrics.findIndex(f=>f.id===d.fabRemove);if(i>0){state.fabrics.splice(i,1);delete fabricPhotos[d.fabRemove];setItem('fabric:'+d.fabRemove,'');if(SLOTS.some(s=>sketchMarks[s])){clearAllMarks();toast('Fabric removed. Fabric letters have moved, so the markings were cleared; mark the sketches again.');}sync();}return;}
   if(d.pen!==undefined){markerPen=Number(d.pen);$$('[data-pen]').forEach(b=>b.setAttribute('aria-pressed',b===e.target.closest('button')));return;}
+  if(d.slot){state.sketchSlot=d.slot;sync();return;}
   if(d.shot){openShot(d.shot);return;}
   if(d.download){const r=renders.find(x=>x.id===d.download);if(r)download(r);return;}
   if(d.stage){const r=renders.find(x=>x.id===d.stage);if(r){showPhoto(r);setMode('photo');$('#dialog').close();$('#stage').scrollIntoView({behavior:'smooth'});}return;}
@@ -406,7 +422,7 @@ document.addEventListener('click',async e=>{
     case 'cancel':controller?.abort();break;
     case 'open-settings':case 'dlg-settings':openSettings();break;
     case 'set-forget':settings.key='';settings.keys[settings.provider]='';saveSettings();$('#dialog').close();sync();toast('Key removed from this device.');break;
-    case 'sketch-remove':images.sketch='';setItem('sketch','');images.marks='';setItem('marks','');state.fabrics.forEach(f=>f.marked=false);state.length=null;state.flare=null;sync();rebuild3D();break;
+    case 'sketch-remove':{const slot=state.sketchSlot;sketches[slot]='';setItem(skKey(slot,'sketch'),'');sketchMarks[slot]='';setItem(skKey(slot,'marks'),'');state.markUsed[slot]=[];refreshMarked();state.spec=null;if(slot==='front'){state.length=null;state.flare=null;rebuild3D();}sync();if(mainSketch())readSpec();break;}
     case 'fabric-add':if(state.fabrics.length<MAX_FABRICS){state.fabrics.push({id:newId(),name:'',use:'',kind:'cotton',width:20,colour:'#c9a227',colourName:''});sync();$(`[data-fab="${state.fabrics.at(-1).id}"] .fab-name`)?.focus();if(images.sketch)toast('Say what it is used for, then mark where it goes on the sketch.');}break;
     case 'mark-open':openMarker();break;
     case 'spec-read':readSpec();break;
@@ -427,9 +443,11 @@ wireUpload('sketch',addSketch);
 
 // ---------- Start ----------
 renderStatic();sync();matchTemplate(true);
-Promise.all(['sketch','fabric','modelRef','renders','marks',...state.fabrics.map(f=>'fabric:'+f.id)].map(k=>getItem(k,k==='renders'?[]:''))).then(([sketch,fabric,modelRef,saved,marks,...photos])=>{
+Promise.all(['fabric','modelRef','renders',...SLOTS.map(s=>skKey(s,'sketch')),...SLOTS.map(s=>skKey(s,'marks')),...state.fabrics.map(f=>'fabric:'+f.id)].map(k=>getItem(k,k==='renders'?[]:''))).then(([fabric,modelRef,saved,...rest])=>{
+  const sk=rest.slice(0,SLOTS.length),mk=rest.slice(SLOTS.length,SLOTS.length*2),photos=rest.slice(SLOTS.length*2);
   const ok=v=>typeof v==='string'&&/^data:image\/(jpeg|png|webp);base64,/.test(v);
-  images.sketch=ok(sketch)?sketch:'';images.modelRef=ok(modelRef)?modelRef:'';images.marks=/^data:image\/png;base64,/.test(marks||'')?marks:'';
+  images.modelRef=ok(modelRef)?modelRef:'';
+  SLOTS.forEach((s,i)=>{sketches[s]=ok(sk[i])?sk[i]:'';sketchMarks[s]=sketches[s]&&/^data:image\/png;base64,/.test(mk[i]||'')?mk[i]:'';});refreshMarked();
   state.fabrics.forEach((f,i)=>{if(ok(photos[i]))fabricPhotos[f.id]=photos[i];});
   // Older versions kept a single fabric photo; it becomes fabric A.
   if(ok(fabric)&&!fabricPhotos[state.fabrics[0].id]){fabricPhotos[state.fabrics[0].id]=fabric;setItem('fabric:'+state.fabrics[0].id,fabric);setItem('fabric','');}

@@ -126,3 +126,13 @@ test('another OpenAI-compatible service: chat-style and image-edit photos, and r
   await assert.rejects(renderPhoto({provider:'custom',key:'sk',custom,prompt:'p',images:[],fetchImpl:async()=>reply(200,{choices:[{message:{content:'I can only write text'}}]})}),/without an image.*only write text/);
   assert.equal(chatImage({choices:[{message:{images:[{imageUrl:{url:'data:x'}}]}}]}),'data:x');
 });
+test('front, back and three-quarter sketches are labelled and the matching one leads',()=>{
+  const sketches=[{view:'front',image:'data:image/jpeg;base64,RlI='},{view:'back',image:'data:image/jpeg;base64,QkE='},{view:'threequarter',image:'data:image/jpeg;base64,VFE='}];
+  const b=buildBrief({...base,sketch:'',sketches,view:'back',markedSketches:[{view:'back',image:'data:image/jpeg;base64,TUs=',used:[1]}],fabrics:[{name:'Satin',kind:'satin',width:20,colour:'#fff',colourName:'ivory',image:''},{name:'Velvet',use:'back panel',kind:'velvet',width:20,colour:'#000',colourName:'black',image:'',marked:true}]});
+  assert.deepEqual(b.images.slice(0,4),['data:image/jpeg;base64,RlI=','data:image/jpeg;base64,QkE=','data:image/jpeg;base64,VFE=','data:image/jpeg;base64,TUs=']);
+  for(const t of ['drawn the same garment from 3 angles: Image 1 shows the front view; Image 2 shows the back view; Image 3 shows the three-quarter view','This photo is from the back, so follow the back view sketch most closely','Image 4 is the back view sketch with coloured markings','pink = fabric B (Velvet)'])assert.ok(b.text.includes(t),t);
+  assert.ok(buildBrief({...base,sketch:'',sketches,view:'walking'}).text.includes('follow the front view sketch most closely'));
+  assert.ok(buildBrief({...base,sketch:'',sketches:[{view:'side',image:'data:image/jpeg;base64,U0k='}]}).text.includes('sketch of the garment, seen from the side view'));
+  assert.ok(readPrompt({},['front','back']).includes('image 1 is the front view, image 2 is the back view'));
+  assert.ok(checkPrompt(SPEC,'back',['front','back']).startsWith('Images 1 to 2 are the designer\'s sketches of one garment (1: front view, 2: back view). Image 3 is a photograph'));
+});

@@ -52,6 +52,11 @@ h2{font-size:1.0625rem;font-weight:650;font-stretch:112%;letter-spacing:-.01em;m
 .drop-empty svg{width:44px;fill:none;stroke:#a6a7a2;stroke-width:1.4;margin-bottom:6px}
 .drop.dragging{border-color:var(--chalk);background:var(--chalk-soft)}
 
+/* Sketch views */
+.sketch-slots{display:flex;width:100%;margin-bottom:10px}
+.sketch-slots button{flex:1;padding:6px 4px;font-size:.75rem}
+.sketch-slots button.has::after{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--chalk);margin-left:5px;vertical-align:2px}
+
 /* Fabrics */
 .fabric-intro{margin:-6px 0 14px}
 .fabric-list{display:flex;flex-direction:column;gap:14px}
