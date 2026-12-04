@@ -6,7 +6,7 @@
   <meta name="description" content="Turn a flat sketch and a photo of your fabric into a photorealistic fitting on a model in real UK, US and EU sizes.">
   <title>Atelier · Sketch to fitting</title>
   <link rel="icon" type="image/svg+xml" href="./icon.svg"><link rel="apple-touch-icon" href="./icon-192.png">
-  <link rel="manifest" href="./manifest.webmanifest"><link rel="stylesheet" href="./styles.1a9410cd09af.css">
+  <link rel="manifest" href="./manifest.webmanifest"><link rel="stylesheet" href="./styles.60cd1a9d5f4b.css">
 </head>
 <body>
   <a class="skip" href="#stage">Skip to the fitting</a>
@@ -21,9 +21,10 @@
   <main class="studio">
     <section class="col design" aria-labelledby="design-h">
       <h2 id="design-h">Garment</h2>
+      <div class="seg small sketch-slots" id="sketch-slots" role="group" aria-label="Sketch view"></div>
       <div class="drop" id="sketch-drop">
         <img id="sketch-img" alt="Your sketch" hidden><img id="marks-img" class="marks-overlay" alt="" hidden>
-        <div class="drop-empty" id="sketch-empty"><svg viewBox="0 0 48 60" aria-hidden="true"><path d="M17 4h14l-2 15 10 37H9l10-37Z"/><path d="M19 19h10" /></svg><p>Add a flat sketch: the garment on its own, front view, on plain paper.</p></div>
+        <div class="drop-empty" id="sketch-empty"><svg viewBox="0 0 48 60" aria-hidden="true"><path d="M17 4h14l-2 15 10 37H9l10-37Z"/><path d="M19 19h10" /></svg><p id="sketch-empty-text">Add a flat sketch: the garment on its own, front view, on plain paper.</p></div>
       </div>
       <div class="pair"><button class="btn" id="sketch-camera">Take photo</button><button class="btn" id="sketch-pick">Choose file</button></div>
       <button class="btn mark-btn" id="mark-open" hidden>Mark fabrics on the sketch</button>
@@ -105,6 +106,6 @@
   <input type="file" id="fabric-camera-input" accept="image/*" capture="environment" hidden><input type="file" id="fabric-file-input" accept="image/*" hidden>
   <dialog id="dialog"></dialog><div id="toast" class="toast" role="status" aria-live="polite"></div>
   <noscript><p class="noscript">Atelier needs JavaScript.</p></noscript>
-  <script type="module" src="./app.31c36c0f0ac9.js"></script>
+  <script type="module" src="./app.62431a3bd2a8.js"></script>
 </body>
 </html>
